@@ -221,9 +221,11 @@ $$('[data-toggle-password]').forEach((button) => {
   });
 });
 
-const actionMessages = {
-  privacy: '隐私政策页面尚未接入。',
-  terms: '服务条款页面尚未接入。',
+const actionMessages = {};
+
+const actionUrls = {
+  privacy: './privacy.html',
+  terms: './terms.html',
 };
 
 $$('[data-action]').forEach((button) => {
@@ -235,6 +237,14 @@ $$('[data-action]').forEach((button) => {
       const isRegister = window.location.hash === '#register';
       const url = isRegister ? button.dataset.helpRegister : button.dataset.helpLogin;
       if (url) window.location.href = url;
+    });
+    return;
+  }
+  if (actionUrls[button.dataset.action]) {
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      window.location.href = actionUrls[button.dataset.action];
     });
     return;
   }
