@@ -1219,8 +1219,9 @@ html.is-embedded .map-note {
   position: relative;
   display: flex;
   flex-direction: column;
+  min-height: 100vh;
   min-height: 100dvh;
-  overflow: hidden;
+  overflow-y: auto;
   padding: clamp(18px, 3vw, 30px) clamp(18px, 4vw, 44px);
   background:
     radial-gradient(circle at 76% 16%, rgba(216, 139, 98, 0.32), transparent 34%),
@@ -2023,6 +2024,18 @@ html.is-embedded .map-note {
     padding: 24px 20px;
     border-radius: 16px;
   }
+}
+
+.help-page {
+  display: block;
+  overflow-y: visible;
+  min-height: 0;
+}
+
+.help-page .recovery-main {
+  display: block;
+  flex: none;
+  padding: 20px 0 40px;
 }
 
 .help-card {
