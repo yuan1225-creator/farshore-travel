@@ -46,6 +46,10 @@ function setView(name, options = {}) {
   document.body.dataset.view = name;
   document.title = name === 'login' ? '登录 · FARSHORE 远岸' : '创建账户 · FARSHORE 远岸';
 
+  if (name === 'register') {
+    randomCaptcha();
+  }
+
   if (options.syncHash !== false) {
     const hash = name === 'register' ? '#register' : '#login';
     if (location.hash !== hash) {
