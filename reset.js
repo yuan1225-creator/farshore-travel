@@ -108,7 +108,24 @@ $$('[data-toggle-password]').forEach((button) => {
   });
 });
 
-form.addEventListener('submit', (event) => {
+const API_BASE = window.location.hostname === 'yuan1225-creator.github.io'
+  ? 'http://10.218.21.55:3000'
+  : 'http://localhost:3000';
+
+async function apiPost(endpoint, body) {
+  try {
+    const res = await fetch(`${API_BASE}${endpoint}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return await res.json();
+  } catch (err) {
+    return { success: false, message: '无法连接服务器，请检查网络。' };
+  }
+}
+
+form.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!verified) return;
 
@@ -127,10 +144,16 @@ form.addEventListener('submit', (event) => {
   submit.disabled = true;
   submit.setAttribute('aria-busy', 'true');
 
-  window.setTimeout(() => {
-    submit.classList.remove('is-loading');
-    submit.disabled = false;
-    submit.removeAttribute('aria-busy');
+  const result = await apiPost('/api/reset-password', {
+    username: resetUser,
+    password: passwordInput.value,
+  });
+
+  submit.classList.remove('is-loading');
+  submit.disabled = false;
+  submit.removeAttribute('aria-busy');
+
+  if (result.success) {
     sessionStorage.removeItem('farshore_reset_verified');
     sessionStorage.removeItem('farshore_reset_user');
     form.hidden = true;
@@ -139,7 +162,9 @@ form.addEventListener('submit', (event) => {
     successPanel.hidden = false;
     document.getElementById('reset-title').textContent = '密码已更新';
     showToast('新密码已保存，请返回登录。');
-  }, 1150);
+  } else {
+    showToast(result.message || '密码重置失败。');
+  }
 });
 
 document.querySelectorAll('[data-back]').forEach((button) => {

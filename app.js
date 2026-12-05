@@ -350,7 +350,24 @@ randomCaptcha();
 const loginForm = $('#login-form');
 const registerForm = $('#register-form');
 
-loginForm.addEventListener('submit', (event) => {
+const API_BASE = window.location.hostname === 'yuan1225-creator.github.io'
+  ? 'http://10.218.21.55:3000'
+  : 'http://localhost:3000';
+
+async function apiPost(endpoint, body) {
+  try {
+    const res = await fetch(`${API_BASE}${endpoint}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return await res.json();
+  } catch (err) {
+    return { success: false, message: '无法连接服务器，请检查网络。' };
+  }
+}
+
+loginForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   loginForm.dataset.attempted = 'true';
 
@@ -362,8 +379,16 @@ loginForm.addEventListener('submit', (event) => {
     return;
   }
 
-  runSubmit($('#login-submit'), () => {
-    showToast('验证通过，正在进入「远岸」旅行手账。');
+  runSubmit($('#login-submit'), async () => {
+    const result = await apiPost('/api/login', {
+      username: $('#login-username').value.trim(),
+      password: $('#login-password').value,
+    });
+    if (result.success) {
+      showToast('登录成功，正在进入「远岸」旅行手账。');
+    } else {
+      showToast(result.message || '登录失败。');
+    }
   });
 });
 
@@ -396,20 +421,30 @@ registerForm.addEventListener('submit', (event) => {
   }
 
   const username = $('#reg-username').value.trim();
+  const password = $('#reg-password').value;
+  const favorite = $('#reg-favorite').value.trim();
 
-  runSubmit($('#reg-submit'), () => {
-    ['reg-username', 'reg-favorite', 'reg-password', 'reg-confirm', 'reg-captcha', 'reg-terms'].forEach((id) => markField(id, ''));
-    registerForm.reset();
-    registerForm.dataset.attempted = 'false';
-    renderStrength('');
-    randomCaptcha();
-    $('#login-username').value = username;
-    $('#login-password').value = '';
-    markField('login-username', '');
-    markField('login-password', '');
-    loginForm.dataset.attempted = 'false';
-    setView('login', { replace: true });
-    showToast('账户已创建，请使用用户名登录。');
+  runSubmit($('#reg-submit'), async () => {
+    const result = await apiPost('/api/register', { username, password, favorite });
+    if (result.success) {
+      ['reg-username', 'reg-favorite', 'reg-password', 'reg-confirm', 'reg-captcha', 'reg-terms'].forEach((id) => markField(id, ''));
+      registerForm.reset();
+      registerForm.dataset.attempted = 'false';
+      renderStrength('');
+      randomCaptcha();
+      $('#login-username').value = username;
+      $('#login-password').value = '';
+      markField('login-username', '');
+      markField('login-password', '');
+      loginForm.dataset.attempted = 'false';
+      setView('login', { replace: true });
+      showToast('账户已创建，请使用用户名登录。');
+    } else {
+      showToast(result.message || '注册失败。');
+      randomCaptcha();
+      $('#reg-captcha').value = '';
+      markField('reg-captcha', '');
+    }
   });
 });
 

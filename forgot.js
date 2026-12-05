@@ -59,7 +59,24 @@ function bindLive(input, validate) {
 bindLive(usernameInput, usernameError);
 bindLive(favoriteInput, favoriteError);
 
-form.addEventListener('submit', (event) => {
+const API_BASE = window.location.hostname === 'yuan1225-creator.github.io'
+  ? 'http://10.218.21.55:3000'
+  : 'http://localhost:3000';
+
+async function apiPost(endpoint, body) {
+  try {
+    const res = await fetch(`${API_BASE}${endpoint}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return await res.json();
+  } catch (err) {
+    return { success: false, message: '无法连接服务器，请检查网络。' };
+  }
+}
+
+form.addEventListener('submit', async (event) => {
   event.preventDefault();
   form.dataset.attempted = 'true';
 
@@ -75,21 +92,27 @@ form.addEventListener('submit', (event) => {
   if (submit.classList.contains('is-loading')) return;
 
   const username = usernameInput.value.trim();
+  const favorite = favoriteInput.value.trim();
   submit.classList.add('is-loading');
   submit.disabled = true;
   submit.setAttribute('aria-busy', 'true');
 
-  window.setTimeout(() => {
-    submit.classList.remove('is-loading');
-    submit.disabled = false;
-    submit.removeAttribute('aria-busy');
+  const result = await apiPost('/api/verify-identity', { username, favorite });
+
+  submit.classList.remove('is-loading');
+  submit.disabled = false;
+  submit.removeAttribute('aria-busy');
+
+  if (result.success) {
     sessionStorage.setItem('farshore_reset_verified', '1');
     sessionStorage.setItem('farshore_reset_user', username);
     showToast('身份验证通过，正在进入下一步。');
     window.setTimeout(() => {
       window.location.href = './reset.html';
     }, 350);
-  }, 1150);
+  } else {
+    showToast(result.message || '身份验证失败。');
+  }
 });
 
 document.querySelectorAll('[data-back]').forEach((button) => {
