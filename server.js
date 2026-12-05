@@ -128,5 +128,8 @@ initDatabase().then(() => {
   });
 }).catch((err) => {
   console.error('数据库初始化失败：', err.message);
-  process.exit(1);
+  console.log('前端页面仍可正常访问，但注册/登录功能暂不可用。');
+  app.listen(PORT, () => {
+    console.log(`FARSHORE 前端服务运行在 http://localhost:${PORT}`);
+  });
 });
