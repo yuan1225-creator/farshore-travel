@@ -60,7 +60,7 @@ bindLive(usernameInput, usernameError);
 bindLive(favoriteInput, favoriteError);
 
 const API_BASE = window.location.hostname === 'yuan1225-creator.github.io'
-  ? 'http://10.218.21.55:3000'
+  ? 'http://192.168.213.70:3000'
   : 'http://localhost:3000';
 
 async function apiPost(endpoint, body) {
