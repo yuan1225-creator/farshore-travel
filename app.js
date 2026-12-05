@@ -4,30 +4,18 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
 const BG_IMAGES = 38;
+const BG_KEY = 'farshore_bg_index';
 const bgLayer = $('#bg-layer');
 
-function pickBackground(seed) {
-  let hash = 0;
-  const str = String(seed || '');
-  for (let i = 0; i < str.length; i++) {
-    hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0;
-  }
-  const index = (Math.abs(hash) % BG_IMAGES) + 1;
+function pickBackground() {
+  let index = parseInt(localStorage.getItem(BG_KEY) || '0', 10);
+  index = (index % BG_IMAGES) + 1;
+  localStorage.setItem(BG_KEY, String(index));
   const num = String(index).padStart(2, '0');
   bgLayer.style.backgroundImage = `url('./images/bg${num}.jpg')`;
 }
 
-pickBackground('default');
-
-window.addEventListener('resize', () => {
-  const current = bgLayer.style.backgroundImage;
-  if (current) {
-    const match = current.match(/bg(\d+)\.jpg/);
-    if (match) {
-      bgLayer.style.backgroundImage = `url('./images/bg${match[1]}.jpg')`;
-    }
-  }
-});
+pickBackground();
 
 const views = {
   login: $('#view-login'),
@@ -415,7 +403,7 @@ loginForm.addEventListener('submit', async (event) => {
       password: $('#login-password').value,
     });
     if (result.success) {
-      pickBackground($('#login-username').value.trim());
+      pickBackground();
       showToast('登录成功，正在进入「远岸」旅行手账。');
     } else {
       showToast(result.message || '登录失败。');
