@@ -7,7 +7,7 @@ const app = express();
 const PORT = 3000;
 
 const dbConfig = {
-  host: '10.218.21.55',
+  host: '192.168.213.70',
   user: 'dev01',
   password: 'MyPass@123456',
   database: 'test',
