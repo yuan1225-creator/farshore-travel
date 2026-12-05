@@ -15,8 +15,6 @@ function pickBackground() {
   bgLayer.style.backgroundImage = `url('./images/bg${num}.jpg')`;
 }
 
-pickBackground();
-
 const views = {
   login: $('#view-login'),
   register: $('#view-register'),
@@ -37,6 +35,8 @@ function setView(name, options = {}) {
   if (name === 'register') {
     randomCaptcha();
   }
+
+  pickBackground();
 
   if (options.syncHash !== false) {
     const hash = name === 'register' ? '#register' : '#login';
