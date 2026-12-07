@@ -1,0 +1,10 @@
+services:
+  api:
+    build: .
+    image: xiangmo-guide-api:latest
+    container_name: xiangmo-guide-api
+    env_file:
+      - .env
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
