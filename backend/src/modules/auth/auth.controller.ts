@@ -1,28 +1,43 @@
-import { Body, Controller, Get, NotImplementedException, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { LoginDto, RegisterDto } from './dto/auth.dto';
+import { Body, Controller, HttpCode, HttpException, HttpStatus, Post } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { AuthService } from './auth.service';
 
 @ApiTags('auth')
-@Controller('auth')
+@Controller()
 export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
   @Post('register')
-  @ApiOperation({ summary: '注册（用户名+密码），注册后自动登录并返回 JWT' })
-  register(@Body() dto: RegisterDto): never {
-    void dto;
-    throw new NotImplementedException('待对接数据库 users 表后实现');
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: '注册账户（username + password + favorite）' })
+  register(@Body() body: Record<string, unknown>) {
+    return this.authService.register(body);
   }
 
   @Post('login')
-  @ApiOperation({ summary: '登录，校验 bcrypt 后返回 JWT' })
-  login(@Body() dto: LoginDto): never {
-    void dto;
-    throw new NotImplementedException('待对接数据库 users 表后实现');
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: '登录（username + password）' })
+  login(@Body() body: Record<string, unknown>) {
+    return this.authService.login(body);
   }
 
-  @Get('me')
-  @ApiBearerAuth()
-  @ApiOperation({ summary: '获取当前登录用户信息' })
-  me(): never {
-    throw new NotImplementedException('待对接鉴权守卫与数据库后实现');
+  @Post('verify-identity')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: '找回密码前验证身份（username + favorite）' })
+  verifyIdentity(@Body() body: Record<string, unknown>) {
+    return this.authService.verifyIdentity(body);
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: '重置密码（username + password）' })
+  resetPassword(@Body() body: Record<string, unknown>) {
+    return this.authService.resetPassword(body);
+  }
+
+  @Post('auth/wechat')
+  @ApiOperation({ summary: '微信登录（尚未接入）' })
+  wechat(): never {
+    throw new HttpException('账号连接服务尚未接入', HttpStatus.NOT_IMPLEMENTED);
   }
 }
