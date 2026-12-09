@@ -1241,6 +1241,14 @@ html.is-embedded .map-note {
   color: #a9c8b5;
 }
 
+.toast.is-error {
+  background: #5a1f1a;
+}
+
+.toast.is-error svg {
+  color: #e8a57d;
+}
+
 .recovery-page {
   position: relative;
   display: flex;

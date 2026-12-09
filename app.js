@@ -199,8 +199,9 @@ const toast = $('#toast');
 const toastText = $('.toast-text', toast);
 let toastTimer = 0;
 
-function showToast(message) {
+function showToast(message, type = 'success') {
   toastText.textContent = message;
+  toast.classList.toggle('is-error', type === 'error');
   toast.classList.add('is-visible');
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => toast.classList.remove('is-visible'), 3800);
@@ -381,7 +382,7 @@ async function apiPost(endpoint, body) {
     });
     return await res.json();
   } catch (err) {
-    return { success: false, message: '无法连接服务器，请检查网络。' };
+    return { success: false, code: 'NETWORK_ERROR', message: '网络连接失败，请检查网络后重试。' };
   }
 }
 
@@ -406,7 +407,21 @@ loginForm.addEventListener('submit', async (event) => {
       pickBackground();
       showToast('登录成功，正在进入「远岸」旅行手账。');
     } else {
-      showToast(result.message || '登录失败。');
+      switch (result.code) {
+        case 'USER_NOT_FOUND':
+          markField('login-username', '该用户名未注册，请先创建账户。');
+          showToast('该用户名未注册，请先创建账户。', 'error');
+          break;
+        case 'PASSWORD_ERROR':
+          markField('login-password', '密码错误，请重新输入。');
+          showToast('密码错误，请重新输入。', 'error');
+          break;
+        case 'NETWORK_ERROR':
+          showToast('网络连接失败，请检查网络后重试。', 'error');
+          break;
+        default:
+          showToast(result.message || '登录失败，请稍后重试。', 'error');
+      }
     }
   });
 });
@@ -459,7 +474,17 @@ registerForm.addEventListener('submit', (event) => {
       setView('login', { replace: true });
       showToast('账户已创建，请使用用户名登录。');
     } else {
-      showToast(result.message || '注册失败。');
+      switch (result.code) {
+        case 'USER_EXISTS':
+          markField('reg-username', '该用户名已被使用，请更换。');
+          showToast('该用户名已被使用，请更换其他用户名。', 'error');
+          break;
+        case 'NETWORK_ERROR':
+          showToast('网络连接失败，请检查网络后重试。', 'error');
+          break;
+        default:
+          showToast(result.message || '注册失败，请稍后重试。', 'error');
+      }
       randomCaptcha();
       $('#reg-captcha').value = '';
       markField('reg-captcha', '');
