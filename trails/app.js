@@ -9,7 +9,7 @@
 /* ---------- 数据：全国人文街区 ---------- */
 const SITES = [
   {
-    slug: 'kuanzhai', city: '成都', name: '宽窄巷子', area: '少城', tag: '少城',
+    slug: 'kuanzhai', city: '成都', name: '宽窄巷子', area: '少城', tag: '少城', coords: [104.058, 30.669],
     route: ['成都', '少城', '宽窄'], no: '01',
     pois: [
       { id: 's1', name: '拴马石院落', cat: '建筑', dist: 120, dur: 168, color: '#a95735', px: [150, 96],
@@ -44,7 +44,7 @@ const SITES = [
     ]
   },
   {
-    slug: 'jinli', city: '成都', name: '锦里', area: '武侯', tag: '武侯',
+    slug: 'jinli', city: '成都', name: '锦里', area: '武侯', tag: '武侯', coords: [104.049, 30.645],
     route: ['成都', '武侯', '锦里'], no: '02',
     pois: [
       { id: 'j1', name: '锦里牌坊', cat: '建筑', dist: 60, dur: 120, color: '#a95735', px: [150, 96],
@@ -65,7 +65,7 @@ const SITES = [
     ]
   },
   {
-    slug: 'pingjiang', city: '苏州', name: '平江路', area: '姑苏', tag: '姑苏',
+    slug: 'pingjiang', city: '苏州', name: '平江路', area: '姑苏', tag: '姑苏', coords: [120.631, 31.311],
     route: ['苏州', '姑苏', '平江'], no: '03',
     pois: [
       { id: 'p1', name: '平江古桥', cat: '建筑', dist: 70, dur: 132, color: '#7a5b38', px: [150, 96],
@@ -86,7 +86,7 @@ const SITES = [
     ]
   },
   {
-    slug: 'ciqikou', city: '重庆', name: '磁器口古镇', area: '沙坪坝', tag: '水码头',
+    slug: 'ciqikou', city: '重庆', name: '磁器口古镇', area: '沙坪坝', tag: '水码头', coords: [106.449, 29.581],
     route: ['重庆', '沙坪坝', '磁器口'], no: '04',
     pois: [
       { id: 'c1', name: '磁器口牌坊', cat: '建筑', dist: 60, dur: 120, color: '#a95735', px: [150, 96],
@@ -112,7 +112,7 @@ const SITES = [
     ]
   },
   {
-    slug: 'sanfang', city: '福州', name: '三坊七巷', area: '鼓楼', tag: '坊巷',
+    slug: 'sanfang', city: '福州', name: '三坊七巷', area: '鼓楼', tag: '坊巷', coords: [119.296, 26.083],
     route: ['福州', '鼓楼', '坊巷'], no: '05',
     pois: [
       { id: 'f1', name: '南后街', cat: '市井', dist: 80, dur: 150, color: '#8a5a3f', px: [150, 96],
@@ -138,7 +138,7 @@ const SITES = [
     ]
   },
   {
-    slug: 'zhongyang', city: '哈尔滨', name: '中央大街', area: '道里', tag: '百年老街',
+    slug: 'zhongyang', city: '哈尔滨', name: '中央大街', area: '道里', tag: '百年老街', coords: [126.617, 45.774],
     route: ['哈尔滨', '道里', '中央大街'], no: '06',
     pois: [
       { id: 'h1', name: '面包石路面', cat: '历史', dist: 60, dur: 140, color: '#6f5140', px: [150, 96],
@@ -372,10 +372,37 @@ function updateSide() {
 function applySeason() {
   if (!S.season) S.season = seasonOfMonth();
   if (!S.weather) S.weather = 'sunny';
+  document.body.dataset.site = site().slug;
   document.body.dataset.season = S.season;
   document.body.dataset.weather = S.weather;
   document.querySelectorAll('.seasonBtn').forEach(b => { b.textContent = seasonName(S.season) + ' · ' + weatherName(S.weather); });
   try { localStorage.setItem(LS.season, S.season); localStorage.setItem(LS.weather, S.weather); } catch (e) {}
+}
+function haversine(la1, lo1, la2, lo2) {
+  const R = 6371, rad = Math.PI / 180;
+  const dLa = (la2 - la1) * rad, dLo = (lo2 - lo1) * rad;
+  const a = Math.sin(dLa / 2) ** 2 + Math.cos(la1 * rad) * Math.cos(la2 * rad) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+function geoLocate() {
+  if (!navigator.geolocation) { toast('这台设备没有定位，可在顶部手动选街区'); return; }
+  toast('正在定位，找最近的街区…');
+  navigator.geolocation.getCurrentPosition(pos => {
+    const la = pos.coords.latitude, lo = pos.coords.longitude;
+    let best = { i: S.site, km: Infinity };
+    SITES.forEach((s, i) => {
+      const d = haversine(la, lo, s.coords[1], s.coords[0]);
+      if (d < best.km) best = { i, km: d };
+    });
+    S.site = best.i; save(); applySeason();
+    if (S.view !== 'map' && S.view !== 'poi') S.view = 'map';
+    parseHash(); render();
+    const km = best.km < 10 ? best.km.toFixed(1) : Math.round(best.km);
+    record('出行', '定位到 ' + site().name, '约 ' + km + ' 公里', null);
+    toast((best.km < 2 ? '你就在 ' + site().name + '，' : '最近的街区是 ' + site().name + '（约 ' + km + ' 公里），') + '背景与讲解已切换');
+  }, () => {
+    toast('没有拿到定位（可能未开启权限），可在顶部手动选街区');
+  }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
 }
 function seasonLead() {
   const m = {
@@ -458,7 +485,7 @@ function vMap() {
     <div class="card">
       <div style="display:flex;align-items:baseline;justify-content:space-between">
         <p class="label" style="margin:0">附近讲解点 · ${list.length}</p>
-        <button class="btn sm ghost" data-act="locate">📍 模拟定位</button>
+        <button class="btn sm ghost" data-act="locate">📍 定位并切换街区</button>
       </div>
       ${list.length ? list.map(p => `
         <div class="row">
@@ -1000,7 +1027,7 @@ document.addEventListener('click', e => {
     }
     case 'logout': S.logged = false; S.nick = '游客'; save(); record('系统', '退出登录', '', null); render(); toast('已退出'); break;
     case 'sharecard': shareCard(); break;
-    case 'locate': record('出行', '模拟定位', '已高亮最近讲解点（示例）', null); toast('已定位到老忠实附近（示例）'.replace('老忠实', site().pois[0].name)); break;
+    case 'locate': geoLocate(); break;
     case 'about': go('about'); break;
     case 'season': seasonSheet(); break;
     case 'closeSeason': { const ms = $('.mask'); if (ms) ms.remove(); break; }
@@ -1072,6 +1099,7 @@ document.addEventListener('change', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   if (el.dataset.act === 'site') {
     S.site = parseInt(el.value, 10) || 0; save();
+    applySeason();
     record('出行', '抵达 ' + site().name, site().city + ' · ' + site().area, null);
     if (S.view === 'poi' || S.view === 'route') S.view = 'map';
     parseHash(); render();
