@@ -1,132 +1,195 @@
 'use strict';
 /* =========================================================
-   旅迹 · 全美景区导览（Web · 以宽窄巷子 PRD 范例为模板）
-   - 地图导览 / 景点详情(音频) / 路线 / 我的 / 问答 / 识别 / 关于
+   巷陌 · 全国人文街区导览（Web · PRD 功能落地）
+   覆盖对象：缺讲解、缺导游的人文街区与古镇
+   - 地图导览 / 讲解点详情(音频) / 路线 / 我的 / 问答 / 识别 / 关于
    - 打卡功能 → 「过去三十条旅游出行」
    ========================================================= */
 
-/* ---------- 数据：全美景区 ---------- */
+/* ---------- 数据：全国人文街区 ---------- */
 const SITES = [
   {
-    slug: 'yellowstone', city: '怀俄明州', name: '黄石国家公园', area: '地热区', tag: '地热',
-    route: ['怀俄明', '黄石', '地热'], no: '01',
+    slug: 'kuanzhai', city: '成都', name: '宽窄巷子', area: '少城', tag: '少城',
+    route: ['成都', '少城', '宽窄'], no: '01',
     pois: [
-      { id: 'y1', name: '老忠实间歇泉', cat: '自然', dist: 80, dur: 240, color: '#a95735', px: [150, 96],
-        hook: '名字就叫「老忠实」，它真的守时。',
-        why: '每约 90 分钟喷发一次，水柱可达 30 余米；它是黄石地热活动的名片，也是世界上研究最多的间歇泉。',
-        look: '喷发塔、硅质台地、热泉边缘的矿物色带。' },
-      { id: 'y2', name: '大棱镜温泉', cat: '自然', dist: 300, dur: 210, color: '#1b4a3b', px: [92, 158],
-        hook: '彩虹色的泉，是耐热藻类画出来的。',
-        why: '温泉中心的蓝与边缘的橙红，来自不同温度带生活的嗜热微生物，是理解极端生命环境的窗口。',
-        look: '泉心深蓝、橙红环带、木栈道俯瞰点。' },
-      { id: 'y3', name: '黄石大峡谷 · 下瀑布', cat: '观景', dist: 600, dur: 195, color: '#8a5a3f', px: [330, 128],
-        hook: '黄色的峡谷，就是黄石名字的来源。',
-        why: '峡谷壁的流纹岩被热液蚀变成金黄，下瀑布落差 94 米，Artist Point 是最经典的取景位。',
-        look: '金黄色峡谷壁、下瀑布、Artist Point。' },
-      { id: 'y4', name: '猛犸温泉', cat: '历史', dist: 900, dur: 180, color: '#556b5a', px: [150, 206],
-        hook: '温泉退去，留下一座白色台阶山。',
-        why: '碳酸盐沉积形成层层台阶，曾是园区最初的总部所在地，见证了美国国家公园制度的起点。',
-        look: '钙华台阶、历史木屋、Fort Yellowstone。' }
+      { id: 's1', name: '拴马石院落', cat: '建筑', dist: 120, dur: 168, color: '#a95735', px: [150, 96],
+        hook: '门口这块石头，是古代版的「停车桩」。',
+        why: '宽巷子的老院落曾在门前立拴马石，供骑马来客系缰下马；它标记着一户人家的体面与往来。',
+        look: '青砖门楼、方形拴马孔、抱鼓石与门槛石。' },
+      { id: 's2', name: '宽巷子门头群', cat: '建筑', dist: 80, dur: 142, color: '#8a5a3f', px: [92, 158],
+        hook: '一条巷子，藏着十几种门头做法。',
+        why: '门头是院落的脸面，砖雕门楣、垂花门、雀替各有讲究，串起来读就是一部民间建筑谱。',
+        look: '砖雕门楣、垂花门、雀替、门簪。' },
+      { id: 's3', name: '井巷子文化墙', cat: '市井', dist: 210, dur: 205, color: '#1b4a3b', px: [330, 128],
+        hook: '这堵墙，把老成都的市井画成了长卷。',
+        why: '文化墙以浮雕与老照片再现茶馆、挑担、评书等日常，是理解「市井成都」的入口。',
+        look: '砖雕长卷、老照片、浮雕人物。' },
+      { id: 's4', name: '恺庐', cat: '建筑', dist: 150, dur: 231, color: '#6f5140', px: [205, 96],
+        hook: '「恺庐」二字，藏着一户人家的体面。',
+        why: '恺庐是宽巷子保存较好的院落之一，门额题字与院内格局体现清末民初的居住理想。',
+        look: '门额题字、影壁、天井与穿斗木构。' },
+      { id: 's5', name: '小洋楼', cat: '名人', dist: 260, dur: 258, color: '#556b5a', px: [322, 160],
+        hook: '青砖巷里，忽然冒出一座西式小楼。',
+        why: '西式小楼与川西民居并置，是成都近代中西合璧的缩影，也与多位文化名人往来有关。',
+        look: '拱券窗、砖砌线脚、露台栏杆。' },
+      { id: 's6', name: '砖砌照壁', cat: '建筑', dist: 90, dur: 96, color: '#7a5b38', px: [150, 206],
+        hook: '一堵照壁，是院子的「屏风」。',
+        why: '照壁挡视线、聚气，也承载砖雕纹样，是院落空间序列的第一道礼。',
+        look: '砖雕纹样、须弥座、瓦檐压顶。' }
     ],
     routes: [
-      { id: 'r1', name: '地热奇观线', theme: '自然', min: 90, desc: '老忠实、大棱镜、猛犸温泉一线看尽地热。', stops: ['y1', 'y2', 'y4'] },
-      { id: 'r2', name: '峡谷瀑布线', theme: '经典', min: 75, desc: '从下瀑布到峡谷南缘的半日经典。', stops: ['y3', 'y2'] }
+      { id: 'r1', name: '少城建筑线', theme: '建筑', min: 68, desc: '从门头读到照壁，一条线看尽川西院落做法。', stops: ['s1', 's2', 's4'] },
+      { id: 'r2', name: '市井食味线', theme: '食味', min: 45, desc: '边走边吃，从文化墙到小吃摊的市井半日。', stops: ['s3', 's6', 's2'] },
+      { id: 'r3', name: '名人旧居线', theme: '名人', min: 90, desc: '小洋楼与恺庐之间，寻访旧时人事。', stops: ['s5', 's4', 's1'] }
     ]
   },
   {
-    slug: 'grandcanyon', city: '亚利桑那州', name: '大峡谷国家公园', area: '南缘', tag: '峡谷',
-    route: ['亚利桑那', '大峡谷', '南缘'], no: '02',
+    slug: 'jinli', city: '成都', name: '锦里', area: '武侯', tag: '武侯',
+    route: ['成都', '武侯', '锦里'], no: '02',
     pois: [
-      { id: 'g1', name: '马瑟观景点', cat: '观景', dist: 100, dur: 150, color: '#a95735', px: [150, 96],
-        hook: '大多数明信片，都拍自这个角度。',
-        why: '南缘最易抵达的观景点，正对峡谷核心与科罗拉多河拐弯，日出时岩层最红。',
-        look: '观景平台、地质柱状图、峡谷层理。' },
-      { id: 'g2', name: '光明天使步道', cat: '自然', dist: 200, dur: 210, color: '#1b4a3b', px: [92, 158],
-        hook: '往下走一步，就深入了两百万年。',
-        why: '步道穿越三个地质层组，下探至印第安花园即可感受峡谷的垂直时间轴。',
-        look: '之字形弯道、隧道、岩层分界。' },
-      { id: 'g3', name: '沙漠景观大道', cat: '观景', dist: 500, dur: 165, color: '#8a5a3f', px: [330, 128],
-        hook: '一路向东，每个弯都是一个观景点。',
-        why: '约 37 公里的观景大道串起十余处突出部，日落时分是全线最动人的时段。',
-        look: '突出部观景台、沙漠植物、日落点。' },
-      { id: 'g4', name: '亚瓦派地质博物馆', cat: '历史', dist: 300, dur: 190, color: '#556b5a', px: [322, 160],
-        hook: '博物馆的窗户，就是峡谷的画框。',
-        why: '以峡谷岩层为「展品」，解释两亿年的沉积与抬升；建筑本身也是现代主义地标。',
-        look: '地质剖面模型、观景大窗、岩层样本。' }
+      { id: 'j1', name: '锦里牌坊', cat: '建筑', dist: 60, dur: 120, color: '#a95735', px: [150, 96],
+        hook: '一道牌坊，把市井与街巷分开。',
+        why: '牌坊是街区入口的仪式，题额与斗拱体现传统街市的门面，进出之间身份随之切换。',
+        look: '斗拱、题额、石狮。' },
+      { id: 'j2', name: '古戏台', cat: '名人', dist: 180, dur: 210, color: '#556b5a', px: [92, 158],
+        hook: '戏台一响，整条街都停下来。',
+        why: '戏台是旧时公共娱乐中心，川剧变脸与灯戏在此轮番上演，看戏也是看人看城。',
+        look: '藻井、木雕栏板、后台。' },
+      { id: 'j3', name: '小吃街', cat: '食味', dist: 240, dur: 150, color: '#8a5a3f', px: [330, 128],
+        hook: '一条街，装下成都人的下饭菜。',
+        why: '从三大炮到钵钵鸡，小吃街是味觉的地方志，摊位布局沿用旧时集市节奏。',
+        look: '幌子、灶台、竹签。' }
     ],
     routes: [
-      { id: 'gr1', name: '南缘经典线', theme: '经典', min: 80, desc: '观景点、步道与地质馆的南缘主线。', stops: ['g1', 'g2', 'g4'] },
-      { id: 'gr2', name: '日落观景线', theme: '经典', min: 60, desc: '傍晚沿沙漠景观大道追一场日落。', stops: ['g3', 'g1'] }
+      { id: 'jr1', name: '锦里市井线', theme: '食味', min: 50, desc: '牌坊进、戏台停、小吃收尾。', stops: ['j1', 'j2', 'j3'] }
     ]
   },
   {
-    slug: 'liberty', city: '纽约州', name: '自由女神像 · 海港岛', area: '上湾', tag: '地标',
-    route: ['纽约', '自由女神', '海港'], no: '03',
+    slug: 'pingjiang', city: '苏州', name: '平江路', area: '姑苏', tag: '姑苏',
+    route: ['苏州', '姑苏', '平江'], no: '03',
     pois: [
-      { id: 'l1', name: '自由女神像', cat: '地标', dist: 150, dur: 220, color: '#a95735', px: [150, 96],
-        hook: '她手里的书，写的是《独立宣言》。',
-        why: '法国 1886 年赠予美国的礼物，铜皮氧化成绿色；火炬与法典各有一段隐喻。',
-        look: '七道尖冠、铜绿表面、基座博物馆。' },
-      { id: 'l2', name: '埃利斯岛移民博物馆', cat: '历史', dist: 200, dur: 240, color: '#556b5a', px: [92, 158],
-        hook: '半个美国，都从这里的大门走进来。',
-        why: '1892–1954 年间逾千万移民在此入境，登记大厅的木椅与名单墙记录了他们的名字。',
-        look: '登记大厅、名单墙、行李舱。' },
-      { id: 'l3', name: '炮台公园观景堤', cat: '观景', dist: 400, dur: 130, color: '#1b4a3b', px: [330, 128],
-        hook: '隔着一湾海水看自由女神。',
-        why: '曼哈顿最南端的滨水绿地，是从城市一侧远眺女神与海港的最近点。',
-        look: '海堤、雕塑群、天际线视角。' }
+      { id: 'p1', name: '平江古桥', cat: '建筑', dist: 70, dur: 132, color: '#7a5b38', px: [150, 96],
+        hook: '一座桥，量出了水巷的宽度。',
+        why: '平江路的石桥与水巷互为尺度，桥名多与旧时坊巷相关，读桥即读地图。',
+        look: '石拱、栏板、缆船石。' },
+      { id: 'p2', name: '评弹馆', cat: '名人', dist: 160, dur: 220, color: '#556b5a', px: [92, 158],
+        hook: '三弦一响，吴侬软语就来了。',
+        why: '评弹是苏州的声音名片，下午场一段书、一曲词，听懂半句也算入门。',
+        look: '书场、三弦、琵琶。' },
+      { id: 'p3', name: '水巷民居', cat: '市井', dist: 220, dur: 175, color: '#1b4a3b', px: [330, 128],
+        hook: '枕河人家，把日子过在水上。',
+        why: '临河民居与河埠头构成苏州水巷的生活剖面，洗衣、泊船、乘凉都在同一级台阶。',
+        look: '河埠头、挑檐、花窗。' }
     ],
     routes: [
-      { id: 'lr1', name: '海港历史线', theme: '历史', min: 100, desc: '女神像、埃利斯岛与炮台公园的半日线。', stops: ['l1', 'l2', 'l3'] }
+      { id: 'pr1', name: '平江水巷线', theme: '综合', min: 60, desc: '过桥、听书、看枕河人家。', stops: ['p1', 'p2', 'p3'] }
     ]
   },
   {
-    slug: 'goldengate', city: '加利福尼亚州', name: '金门大桥 · 马林岬角', area: '湾区', tag: '地标',
-    route: ['加州', '金门桥', '湾区'], no: '04',
+    slug: 'ciqikou', city: '重庆', name: '磁器口古镇', area: '沙坪坝', tag: '水码头',
+    route: ['重庆', '沙坪坝', '磁器口'], no: '04',
     pois: [
-      { id: 'o1', name: '大桥南端展望点', cat: '地标', dist: 120, dur: 180, color: '#a95735', px: [150, 96],
-        hook: '「国际橙」，是为了海雾里也看得见。',
-        why: '227 米的塔、1288 米的主跨，「国际橙」涂装既防锈也在雾中醒目，是 1937 年的工程奇迹。',
-        look: '桥塔、主缆、雾中桥面。' },
-      { id: 'o2', name: '贝克海滩', cat: '自然', dist: 400, dur: 150, color: '#1b4a3b', px: [92, 158],
-        hook: '从沙丘上抬头，桥就悬在头顶。',
-        why: '位于大桥南端正下方，是仰拍桥体与海湾的最佳位置，也是冲浪者的老巢。',
-        look: '沙丘植被、桥底视角、海浪。' },
-      { id: 'o3', name: '马林岬角观景台', cat: '观景', dist: 800, dur: 170, color: '#8a5a3f', px: [330, 128],
-        hook: '全明信片级的角度，在桥的北边。',
-        why: '北岸高地正对大桥与旧金山天际线，傍晚金光铺在桥面时最值得停留。',
-        look: '观景平台、灯塔遗址、湾区全景。' }
+      { id: 'c1', name: '磁器口牌坊', cat: '建筑', dist: 60, dur: 120, color: '#a95735', px: [150, 96],
+        hook: '跨过这道门，就回到百年前的水码头。',
+        why: '磁器口因瓷器贸易得名，明清时是嘉陵江下游重要的货物集散地，牌坊是老街的门面。',
+        look: '题额、石狮、街市纵深。' },
+      { id: 'c2', name: '宝轮寺', cat: '名人', dist: 200, dur: 180, color: '#556b5a', px: [92, 158],
+        hook: '隐在闹市里的千年古寺。',
+        why: '相传明代建文帝曾避难于此，磁器口旧名「龙隐镇」即由此而来，寺与镇互为因果。',
+        look: '大雄宝殿、香炉、古树。' },
+      { id: 'c3', name: '沙磁文化墙', cat: '市井', dist: 260, dur: 150, color: '#1b4a3b', px: [330, 128],
+        hook: '一面墙，装着沙磁区的百年。',
+        why: '近代沙磁文化区因学校内迁而兴，抗战陪都时期的工厂、学堂与市井在这里交汇。',
+        look: '浮雕、老照片、大事记。' },
+      { id: 'c4', name: '嘉陵江渡口', cat: '观景', dist: 400, dur: 130, color: '#2f5a72', px: [150, 206],
+        hook: '江风一吹，码头的故事就来了。',
+        why: '水码头起家，江边渡口与吊脚楼是老重庆的缩影，挑夫的路线就是今天的石梯。',
+        look: '江岸、吊脚楼、石梯坎。' }
     ],
     routes: [
-      { id: 'or1', name: '大桥经典线', theme: '经典', min: 90, desc: '南端展望、贝克海滩与马林岬角。', stops: ['o1', 'o3', 'o2'] }
+      { id: 'qr1', name: '码头岁月线', theme: '市井', min: 60, desc: '牌坊进、文化墙停、渡口收尾。', stops: ['c1', 'c3', 'c4'] },
+      { id: 'qr2', name: '寺巷问古线', theme: '建筑', min: 50, desc: '从宝轮寺到老街的半日慢走。', stops: ['c2', 'c1'] }
+    ]
+  },
+  {
+    slug: 'sanfang', city: '福州', name: '三坊七巷', area: '鼓楼', tag: '坊巷',
+    route: ['福州', '鼓楼', '坊巷'], no: '05',
+    pois: [
+      { id: 'f1', name: '南后街', cat: '市井', dist: 80, dur: 150, color: '#8a5a3f', px: [150, 96],
+        hook: '一条南后街，串起三坊与七巷。',
+        why: '南后街是整个街区的中轴，西侧三坊、东侧七巷；旧时书肆、裱褙、花灯店云集于此。',
+        look: '石板路、老字号、花灯。' },
+      { id: 'f2', name: '水榭戏台', cat: '建筑', dist: 180, dur: 170, color: '#a95735', px: [92, 158],
+        hook: '坊巷深处，藏着一座水上戏台。',
+        why: '衣锦坊内的清代水榭戏台三面环水，是福州现存难得的水上戏台，当年唱的是闽剧。',
+        look: '藻井、水院、雕花隔扇。' },
+      { id: 'f3', name: '林觉民·冰心故居', cat: '名人', dist: 220, dur: 200, color: '#556b5a', px: [330, 128],
+        hook: '《与妻书》就写在这里。',
+        why: '林觉民故居后售与谢家，冰心（谢婉莹）童年在此居住；一宅两名人，见证两段人生。',
+        look: '天井、紫藤、《与妻书》展陈。' },
+      { id: 'f4', name: '马鞍墙', cat: '建筑', dist: 300, dur: 140, color: '#7a5b38', px: [150, 206],
+        hook: '起伏如马鞍的墙，是福州的轮廓。',
+        why: '马鞍墙防风防火、隔断坊巷，起伏的曲线轮廓是闽派建筑最显眼的标识。',
+        look: '曲线墙脊、灰塑、窗花。' }
+    ],
+    routes: [
+      { id: 'fr1', name: '坊巷人文线', theme: '名人', min: 70, desc: '南后街进，故居读，戏台收。', stops: ['f1', 'f3', 'f2'] },
+      { id: 'fr2', name: '建筑细读线', theme: '建筑', min: 50, desc: '从马鞍墙看懂闽派民居的做法。', stops: ['f4', 'f2', 'f1'] }
+    ]
+  },
+  {
+    slug: 'zhongyang', city: '哈尔滨', name: '中央大街', area: '道里', tag: '百年老街',
+    route: ['哈尔滨', '道里', '中央大街'], no: '06',
+    pois: [
+      { id: 'h1', name: '面包石路面', cat: '历史', dist: 60, dur: 140, color: '#6f5140', px: [150, 96],
+        hook: '脚下的石头，比很多城市都老。',
+        why: '1924 年铺设的俄式方石路俗称「面包石」，一块一块立砌，百年行人磨得发亮仍不坏。',
+        look: '立砌方石、路面弧度、包浆。' },
+      { id: 'h2', name: '马迭尔宾馆', cat: '名人', dist: 150, dur: 170, color: '#556b5a', px: [92, 158],
+        hook: '1906 年的旅馆，冰棍比楼更有名。',
+        why: '俄籍商人开斯普修建，新艺术运动风格；百年间名流往来，是大街的名片。',
+        look: '阳台、穹顶、老招牌。' },
+      { id: 'h3', name: '防洪纪念塔', cat: '观景', dist: 400, dur: 130, color: '#2f5a72', px: [330, 128],
+        hook: '大街的尽头，就是松花江。',
+        why: '1958 年为纪念抗洪胜利而建，塔身与回廊面向江水，是哈尔滨的地理与情感地标。',
+        look: '塔身、回廊、江畔步道。' },
+      { id: 'h4', name: '圣索菲亚教堂广场', cat: '建筑', dist: 500, dur: 160, color: '#a95735', px: [322, 160],
+        hook: '转个弯，就撞见一座洋葱顶。',
+        why: '1907 年建成的东正教堂，拜占庭风格红砖绿顶，是哈尔滨近代史的切片。',
+        look: '洋葱顶、拱窗、广场鸽。' }
+    ],
+    routes: [
+      { id: 'hr1', name: '大街百年线', theme: '历史', min: 60, desc: '面包石起步，马迭尔与江畔收尾。', stops: ['h1', 'h2', 'h3'] },
+      { id: 'hr2', name: '俄式风情线', theme: '建筑', min: 70, desc: '教堂、老楼与石路，读半部近代史。', stops: ['h4', 'h2', 'h1'] }
     ]
   }
 ];
 
 const QA_DB = [
-  { k: ['老忠实', '喷发', '间歇泉'], a: '「老忠实」每约 90 分钟喷发一次，持续 1.5–5 分钟，水柱高 30 余米；可在游客中心的预测牌看下一次时间。', src: 'y1' },
-  { k: ['大峡谷', '南缘', '怎么玩'], a: '一天建议走「南缘经典线」：马瑟观景点 → 光明天使步道 → 亚瓦派地质博物馆，约 80 分钟讲解加步行。', src: 'gr1' },
-  { k: ['自由女神', '皇冠', '登顶'], a: '登皇冠需提前数月预约且限流；基座与博物馆一般可凭渡轮票参观，女神像本体不能攀爬。', src: 'l1' },
-  { k: ['金门大桥', '拍照', '机位'], a: '马林岬角观景台拍全景、贝克海滩仰拍桥底、南端展望点看雾中桥面，傍晚顺光最佳。', src: 'o3' },
-  { k: ['门票', '开放', '价格'], a: '黄石与大峡谷均约 35 美元/车（7 日有效）；自由女神需购买渡轮票；金门大桥步行免费。', src: null },
-  { k: ['路线', '推荐', '一天'], a: '每个景区都配了主题路线：黄石选「地热奇观线」，大峡谷选「南缘经典线」，纽约选「海港历史线」。', src: null }
+  { k: ['为什么', '名字', '宽窄', '叫'], a: '宽窄巷子由宽巷子、窄巷子、井巷子三条平行的清代街巷组成，宽巷子较宽、窄巷子较窄，井巷子因旧时水井得名，合称「宽窄巷子」。', src: 's2' },
+  { k: ['拴马石', '停车', '系马'], a: '拴马石是院门前供骑马来客系缰下马的石构件，方孔穿绳，是旧时门第与往来的标记。', src: 's1' },
+  { k: ['磁器口', '码头', '怎么玩', '重庆'], a: '半天建议走「码头岁月线」：磁器口牌坊 → 沙磁文化墙 → 嘉陵江渡口，约 60 分钟，正好沿老街走向读完水码头的故事。', src: 'c1' },
+  { k: ['三坊七巷', '马鞍墙', '福州'], a: '马鞍墙是闽派民居的防火墙，起伏如马鞍；三坊七巷里南后街是中轴，西侧三坊东侧七巷，走「坊巷人文线」最省脚力。', src: 'f4' },
+  { k: ['中央大街', '面包石', '哈尔滨'], a: '面包石是 1924 年立砌铺设的俄式方石路；从石头读起，再看马迭尔宾馆的新艺术立面，最后到江畔防洪纪念塔收尾。', src: 'h1' },
+  { k: ['路线', '推荐', '一天', '半天'], a: '每个街区都配了主题路线：宽窄巷子选「少城建筑线」，磁器口选「码头岁月线」，三坊七巷选「坊巷人文线」，中央大街选「大街百年线」。', src: null },
+  { k: ['门票', '开放', '免费'], a: '这些街区大多全天免费开放，部分院落与展馆单独收费；听讲解不设门槛，点开就能听。', src: null }
 ];
 
 const RECOG_POOL = [
-  { name: '间歇泉喷发口', conf: 0.91, poi: 'y1' }, { name: '钙华台阶', conf: 0.84, poi: 'y4' },
-  { name: '峡谷岩层剖面', conf: 0.88, poi: 'g4' }, { name: '铜绿地标雕塑', conf: 0.93, poi: 'l1' },
-  { name: '悬索桥桥塔', conf: 0.90, poi: 'o1' }
+  { name: '砖雕门头', conf: 0.92, poi: 's2' }, { name: '拴马石', conf: 0.88, poi: 's1' },
+  { name: '马鞍墙', conf: 0.86, poi: 'f4' }, { name: '面包石路面', conf: 0.90, poi: 'h1' },
+  { name: '吊脚楼', conf: 0.83, poi: 'c4' }, { name: '砖砌照壁', conf: 0.79, poi: 's6' }
 ];
 
 /* ---------- 状态 ---------- */
 const LS = {
-  flows: 'tr.flows', favs: 'tr.favs', logged: 'tr.logged', site: 'tr.site', nick: 'tr.nick'
+  flows: 'xm3.flows', favs: 'xm3.favs', logged: 'xm3.logged', site: 'xm3.site', nick: 'xm3.nick'
 };
 const S = {
   site: 0, view: 'map', poiId: null, routeId: null,
   search: '', cat: '全部', flowFilter: '全部',
   favs: [], flows: [], logged: false, nick: '游客',
-  qaMsgs: [{ role: 'bot', text: '你好，我是旅迹导览。可以问我：老忠实多久喷发一次？大峡谷南缘怎么玩？', src: null }],
+  qaMsgs: [{ role: 'bot', text: '你好，我是巷陌导览。可以问我：宽窄巷子为什么叫宽窄？磁器口怎么玩？三坊七巷的马鞍墙是什么？', src: null }],
   recog: null,
   audio: { on: false, cur: 0, rate: 1, timer: null, poiId: null }
 };
@@ -137,9 +200,9 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const site = () => SITES[S.site];
 const poi = id => site().pois.find(p => p.id === id);
 const route = id => site().routes.find(r => r.id === id);
-const CATS = ['全部', '自然', '地标', '历史', '观景'];
+const CATS = ['全部', '建筑', '市井', '名人', '食味', '历史', '观景'];
 const FLOW_CATS = ['全部', '景点', '路线', '出行', '问答', '识别', '系统'];
-const CAT_COLOR = { 自然: '#1b4a3b', 地标: '#a95735', 历史: '#556b5a', 观景: '#8a5a3f', 经典: '#6f5140' };
+const CAT_COLOR = { 建筑: '#a95735', 市井: '#1b4a3b', 名人: '#556b5a', 食味: '#8a5a3f', 历史: '#6f5140', 观景: '#2f5a72', 综合: '#6f5140' };
 
 function save() {
   try {
@@ -271,7 +334,7 @@ function updateSide() {
   const set = (id, v) => { const e = $('#' + id); if (e) e.textContent = v; };
   set('baSite', st.name); set('baNo', 'NO. ' + st.no);
   set('baC1', st.route[0] || ''); set('baC2', st.route[1] || ''); set('baC3', st.route[2] || '');
-  set('baMeta', st.pois.length + ' 处景点 · ' + st.routes.length + ' 条路线');
+  set('baMeta', st.pois.length + ' 处讲解 · ' + st.routes.length + ' 条路线');
   set('baStops', String(st.pois.length).padStart(2, '0'));
   set('baPoiNum', st.pois.length); set('baRouteNum', st.routes.length); set('baFlowNum', S.flows.length);
 }
@@ -283,17 +346,17 @@ function vMap() {
   let list = st.pois.filter(p => (S.cat === '全部' || p.cat === S.cat) && (!q || (p.name + p.hook + p.cat).includes(q)));
   const mapPois = st.pois.slice(0, 6);
   return `<div class="wrap">
-    <p class="kicker">MAP · 景区导览</p>
-    <h1>这次去哪个景点</h1>
-    <p class="lead">先看景区图，点圆点听讲解；也可从下方列表手动选择。</p>
+    <p class="kicker">MAP · 街区导览</p>
+    <h1>今天逛哪条街</h1>
+    <p class="lead">没有导游牌也看得懂——先看街区图，点圆点听讲解。</p>
 
     <div class="card" style="padding:10px">
       <label class="field" style="margin:0 0 8px;display:flex;align-items:center;gap:8px">
         <span style="font-size:14px">🔍</span>
-        <input id="mapSearch" data-act="search" value="${esc(S.search)}" placeholder="搜索景点 / 路线 / 关键词" style="flex:1;height:38px">
+        <input id="mapSearch" data-act="search" value="${esc(S.search)}" placeholder="搜索讲解点 / 路线 / 关键词" style="flex:1;height:38px">
       </label>
       <div class="qmap">
-        <div class="badge">${st.pois.length} 处景点 · ${esc(st.tag)}</div>
+        <div class="badge">${st.pois.length} 处讲解 · ${esc(st.tag)}</div>
         ${mapSVG(st)}
       </div>
       <div class="chips" style="margin-top:10px">${CATS.map(c => `<button class="chip ${S.cat === c ? 'on' : ''}" data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>
@@ -301,7 +364,7 @@ function vMap() {
 
     <div class="card">
       <div style="display:flex;align-items:baseline;justify-content:space-between">
-        <p class="label" style="margin:0">园内景点 · ${list.length}</p>
+        <p class="label" style="margin:0">附近讲解点 · ${list.length}</p>
         <button class="btn sm ghost" data-act="locate">📍 模拟定位</button>
       </div>
       ${list.length ? list.map(p => `
@@ -310,13 +373,13 @@ function vMap() {
           <div class="t"><b>${esc(p.name)}</b><small>${esc(p.hook)}</small></div>
           <span class="muted mono">${p.dist}m</span>
           <button class="btn sm" data-act="poi" data-id="${p.id}">进 ›</button>
-        </div>`).join('') : `<div class="empty">没有匹配的景点，换个关键词试试。</div>`}
+        </div>`).join('') : `<div class="empty">没有匹配的讲解点，换个关键词试试。</div>`}
     </div>
 
     <div class="grid g3" style="margin-top:6px">
-      <button class="card quick" data-act="go" data-view="routes"><b>主题路线</b><small>按自然 / 经典 / 历史成线</small></button>
-      <button class="card quick" data-act="go" data-view="qa"><b>问一问</b><small>景区知识问答</small></button>
-      <button class="card quick" data-act="go" data-view="recognize"><b>拍照识别</b><small>认出地标与地貌</small></button>
+      <button class="card quick" data-act="go" data-view="routes"><b>主题路线</b><small>按建筑 / 市井 / 名人成线</small></button>
+      <button class="card quick" data-act="go" data-view="qa"><b>问一问</b><small>街区知识问答</small></button>
+      <button class="card quick" data-act="go" data-view="recognize"><b>拍照识别</b><small>认出建筑构件</small></button>
     </div>
     <div class="foot"><span>纯在线 · 移动优先 · 点链接即用</span><nav><button data-act="about">关于 / 隐私</button></nav></div>
   </div>`;
@@ -325,7 +388,7 @@ function vMap() {
 function mapSVG(st) {
   const pois = st.pois.slice(0, 6);
   const positions = [[92,158],[150,206],[330,128],[205,96],[322,160],[118,54]];
-  return `<svg viewBox="0 0 400 240" role="img" aria-label="${esc(st.name)} 景区图">
+  return `<svg viewBox="0 0 400 240" role="img" aria-label="${esc(st.name)} 街区图">
     <rect width="400" height="240" fill="var(--qb)"/>
     <path d="M-10 86 C 90 72 200 100 410 80" fill="none" stroke="var(--qr)" stroke-width="18" stroke-linecap="round"/>
     <path d="M-10 172 C 110 160 240 190 410 166" fill="none" stroke="var(--qr)" stroke-width="15" stroke-linecap="round"/>
@@ -360,7 +423,7 @@ function mapSVG(st) {
   </svg>`;
 }
 
-/* ===== 景点详情 ===== */
+/* ===== 讲解点详情 ===== */
 function vPoi() {
   const st = site();
   const p = poi(S.poiId);
@@ -407,7 +470,7 @@ function vPoi() {
       <button class="btn ghost" data-act="go" data-view="recognize">📷 拍照识别</button>
       <button class="btn ghost" data-act="askPoi" data-id="${p.id}">❓ 问一问</button>
     </div>
-    <button class="btn wide" data-act="checkin" data-id="${p.id}">到过这里，记一笔</button>
+    <button class="btn wide" data-act="checkin" data-id="${p.id}">到达了，记一笔</button>
 
     <div class="card" style="margin-top:12px"><div class="pnav">
       <button data-act="poi" data-id="${prev.id}">‹ 上一站 · ${esc(prev.name)}</button>
@@ -500,7 +563,7 @@ function vMine() {
 
     <div class="card flows">
       <div class="fl-head">
-        <div><p class="label" style="margin:0">过去三十条旅游出行</p><small class="muted">你的每一次抵达、景点访问、路线与提问，按时间倒序记在这里，最多保留 30 条。</small></div>
+        <div><p class="label" style="margin:0">过去三十条旅游出行</p><small class="muted">你的每一次抵达、讲解收听、路线与提问，按时间倒序记在这里，最多保留 30 条。</small></div>
         <button class="btn sm ghost" data-act="clearflows">清空</button>
       </div>
       <div class="chips" style="margin-top:10px">${FLOW_CATS.map(c => `<button class="chip ${S.flowFilter === c ? 'on' : ''}" data-act="flowfilter" data-c="${c}">${c}</button>`).join('')}</div>
@@ -513,7 +576,7 @@ function vMine() {
         <div class="row"><span class="no" style="border-color:${p.color};color:${p.color}">${esc(p.cat)}</span>
         <div class="t"><b>${esc(p.name)}</b><small>${esc(p.hook)}</small></div>
         <button class="btn sm ghost" data-act="poi" data-id="${p.id}">进 ›</button></div>`).join('')
-      : `<div class="empty">还没有收藏，去景点点右上角的 ♡。</div>`}
+      : `<div class="empty">还没有收藏，去讲解点右上角点 ♡。</div>`}
     </div>
 
     <button class="btn wide" data-act="sharecard" style="margin-top:8px">生成并下载出行卡</button>
@@ -550,20 +613,20 @@ function renderFlowsOnly() {
 /* ===== 问答 ===== */
 function vQa() {
   return `<div class="wrap">
-    <p class="kicker">ASK · 景区问答</p>
-    <h1>问一问这条线</h1>
+    <p class="kicker">ASK · 街区问答</p>
+    <h1>问一问这条街</h1>
     <p class="lead">回答附来源词条；未命中会提示「暂未收录」。</p>
     <div class="card qa-box">
       <div class="qa-list">
         ${S.qaMsgs.map(m => m.role === 'bot'
-          ? `<div class="qa bot"><div class="qa-avatar">迹</div><div class="qa-bubble">${esc(m.text)}${m.src ? `<button class="src" data-act="poi" data-id="${m.src}">来源 · ${esc((poi(m.src) || {}).name || '')} ›</button>` : ''}</div></div>`
+          ? `<div class="qa bot"><div class="qa-avatar">巷</div><div class="qa-bubble">${esc(m.text)}${m.src ? `<button class="src" data-act="poi" data-id="${m.src}">来源 · ${esc((poi(m.src) || {}).name || '')} ›</button>` : ''}</div></div>`
           : `<div class="qa user"><div class="qa-bubble">${esc(m.text)}</div></div>`).join('')}
       </div>
       <div class="qa-input">
-        <input id="qaInput" data-act="qaInput" placeholder="问点什么，例如：老忠实多久喷发一次？">
+        <input id="qaInput" data-act="qaInput" placeholder="问点什么，例如：宽窄巷子为什么叫宽窄？">
         <button class="btn" data-act="ask">发送</button>
       </div>
-      <div class="chips" style="margin-top:8px">${['老忠实多久喷发一次？', '大峡谷南缘怎么玩？', '金门大桥拍照机位'].map(q => `<button class="chip" data-act="askQuick" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+      <div class="chips" style="margin-top:8px">${['宽窄巷子为什么叫宽窄？', '磁器口怎么玩？', '马鞍墙是什么？'].map(q => `<button class="chip" data-act="askQuick" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     </div>
   </div>`;
 }
@@ -573,19 +636,19 @@ function vRecognize() {
   const r = S.recog;
   return `<div class="wrap">
     <p class="kicker">LENS · 拍照识别</p>
-    <h1>认一认地标与地貌</h1>
+    <h1>认一认建筑构件</h1>
     <p class="lead">移动端调摄像头，桌面端上传图片；识别为演示结果。</p>
     <div class="card recog">
       <label class="drop">
         <input type="file" accept="image/*" capture="environment" data-act="pickimg" style="display:none">
         <span>📷 拍照 / 选择图片</span>
-        <small>点击后选择一张景区照片</small>
+        <small>点击后选择一张街区照片</small>
       </label>
       ${r ? `<div class="recog-result">
         <span class="rr-name">${esc(r.name)}</span>
         <span class="pill ${r.conf >= 0.85 ? 'ok' : 'mute'}">置信度 ${Math.round(r.conf * 100)}%</span>
-        <p class="prose">可能是「${esc(r.name)}」。${r.conf >= 0.85 ? '可以点开对应景点细听。' : '把握不大，建议手动从景点列表选择。'}</p>
-        <button class="btn sm" data-act="poi" data-id="${r.poi}">打开景点 ›</button>
+        <p class="prose">可能是「${esc(r.name)}」。${r.conf >= 0.85 ? '可以点开对应讲解点细听。' : '把握不大，建议手动从讲解点列表选择。'}</p>
+        <button class="btn sm" data-act="poi" data-id="${r.poi}">打开讲解 ›</button>
       </div>` : `<div class="empty">还没有识别结果。</div>`}
     </div>
     <div class="foot"><span>接入后端后替换为真实识别接口</span></div>
@@ -596,13 +659,13 @@ function vRecognize() {
 function vAbout() {
   return `<div class="wrap doc">
     <p class="kicker">ABOUT · 关于</p>
-    <h1>关于旅迹</h1>
-    <p class="lead">「一路走，一路讲」——全美景区的网页导览。</p>
-    <div class="card"><h3>这是什么</h3><p class="prose">旅迹覆盖全美多处以自然与地标著称的景区：黄石、大峡谷、自由女神像、金门大桥……打开链接即用，点开景点听讲解，按主题走路线。</p></div>
-    <div class="card"><h3>怎么用</h3><ol class="prose"><li>在顶部切换景区；在「地图」选景点，或点圆点。</li><li>进入景点听音频、看「为什么重要」「值得看」。</li><li>按「路线」成线走，走完在「我的」看过去三十条旅游出行。</li></ol></div>
+    <h1>关于巷陌</h1>
+    <p class="lead">「没有讲解、没有导游的街，我们来讲。」</p>
+    <div class="card"><h3>这是什么</h3><p class="prose">巷陌面向全国「缺讲解、缺导游」的人文街区与古镇：宽窄巷子、锦里、平江路、磁器口、三坊七巷、中央大街……打开链接即用，走到哪讲到哪，替你把建筑、人物与市井读出声来。</p></div>
+    <div class="card"><h3>怎么用</h3><ol class="prose"><li>顶部切换街区；在「地图」选讲解点，或点圆点。</li><li>进入讲解点听音频、看「为什么重要」「值得看」。</li><li>按「路线」成线走，走完在「我的」看过去三十条旅游出行。</li></ol></div>
     <div class="card"><h3>隐私与数据</h3><p class="prose">演示环境不需要注册即可浏览；出行记录、收藏仅保存在你这台设备的浏览器本地（localStorage），清理缓存会清空。定位与摄像头只在用到时申请，拒绝也可正常浏览与听讲解。</p></div>
     <div class="card"><h3>说明</h3><p class="prose">本页为前端演示：音频为模拟播放器，登录为演示账号，识别为示例结果；接入后端后可替换为真实接口（见 api.js 的 ENDPOINTS）。</p></div>
-    <div class="foot"><span>旅迹 · 全美景区导览 · 演示版</span><nav><button data-act="go" data-view="map">回到地图</button></nav></div>
+    <div class="foot"><span>巷陌 · 全国人文街区导览 · 演示版</span><nav><button data-act="go" data-view="map">回到地图</button></nav></div>
   </div>`;
 }
 
@@ -612,7 +675,7 @@ function openLogin() {
   mask.className = 'mask';
   mask.dataset.act = 'closeLogin';
   mask.innerHTML = `<div class="modal" data-stop="1">
-    <div class="helpHead"><b>登录旅迹</b><em>DEMO</em><button style="margin-left:auto" data-act="closeLogin">✕</button></div>
+    <div class="helpHead"><b>登录巷陌</b><em>DEMO</em><button style="margin-left:auto" data-act="closeLogin">✕</button></div>
     <p class="muted" style="margin:6px 0 0">演示用：用户名 + 密码，本地校验，不发起真实鉴权。</p>
     <label class="field">用户名<input id="loginUser" value="${esc(S.logged ? S.nick : '')}" placeholder="如 traveler"></label>
     <label class="field">密码<input id="loginPass" type="password" placeholder="演示密码随意"></label>
@@ -633,15 +696,15 @@ function makeCard() {
   x.fillStyle = '#f3ede1'; x.fillRect(0, 0, W, H);
   x.fillStyle = '#132e25'; x.fillRect(0, 0, W, 210);
   x.fillStyle = '#a95735'; x.fillRect(48, 60, 64, 64);
-  x.fillStyle = '#fff'; x.font = 'bold 40px "Noto Serif SC",serif'; x.textAlign = 'center'; x.fillText('迹', 80, 106);
+  x.fillStyle = '#fff'; x.font = 'bold 40px "Noto Serif SC",serif'; x.textAlign = 'center'; x.fillText('巷', 80, 106);
   x.textAlign = 'left'; x.fillStyle = '#f3ede1';
-  x.font = 'bold 44px "Noto Serif SC",serif'; x.fillText('旅迹 · 出行卡', 132, 108);
+  x.font = 'bold 44px "Noto Serif SC",serif'; x.fillText('巷陌 · 出行卡', 132, 108);
   x.font = '20px sans-serif'; x.fillStyle = 'rgba(243,237,225,.7)'; x.fillText(st.city + ' · ' + st.name, 132, 140);
   x.fillStyle = '#1b2e27'; x.font = 'bold 32px "Noto Serif SC",serif';
   x.fillText('走过的，都会留下。', 48, 280);
   x.font = '20px sans-serif'; x.fillStyle = '#4a5a52';
   const cov = new Set(S.flows.filter(f => f.ref && f.ref.type === 'poi').map(f => f.ref.id)).size;
-  x.fillText('出行 ' + S.flows.length + ' 条 · 覆盖景点 ' + cov + ' 处 · 收藏 ' + S.favs.length, 48, 318);
+  x.fillText('出行 ' + S.flows.length + ' 条 · 覆盖讲解点 ' + cov + ' 处 · 收藏 ' + S.favs.length, 48, 318);
   const recent = S.flows.slice(0, 8);
   let y = 380;
   recent.forEach((f, i) => {
@@ -654,7 +717,7 @@ function makeCard() {
   });
   x.fillStyle = '#132e25'; x.fillRect(48, H - 120, W - 96, 72);
   x.fillStyle = '#f3ede1'; x.font = '18px sans-serif'; x.textAlign = 'center';
-  x.fillText('TRAILS · AMERICAN GUIDE · ' + new Date().toLocaleDateString('zh-CN'), W / 2, H - 76);
+  x.fillText('XIANGMO · CHINA STREET GUIDE · ' + new Date().toLocaleDateString('zh-CN'), W / 2, H - 76);
   return c;
 }
 function shareCard() {
@@ -662,12 +725,12 @@ function shareCard() {
     const c = makeCard();
     c.toBlob(blob => {
       if (!blob) { toast('生成失败'); return; }
-      const file = new File([blob], '旅迹-出行卡.png', { type: 'image/png' });
+      const file = new File([blob], '巷陌-出行卡.png', { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        navigator.share({ files: [file], title: '我的旅迹出行' }).catch(() => {});
+        navigator.share({ files: [file], title: '我的巷陌出行' }).catch(() => {});
       }
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = '旅迹-出行卡.png'; a.click();
+      a.href = URL.createObjectURL(blob); a.download = '巷陌-出行卡.png'; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       toast('出行卡已生成');
       record('出行', '生成出行卡', '含 ' + S.flows.length + ' 条出行记录', null);
@@ -689,7 +752,7 @@ function qaAnswer(q) {
   for (const item of QA_DB) {
     if (item.k.some(k => q.includes(k) || lo.includes(k))) return item;
   }
-  return { a: '这个我还没收录，可以换个问法，或点开地图上的景点听听。', src: null };
+  return { a: '这个我还没收录，可以换个问法，或点开地图上的讲解点听听。', src: null };
 }
 function ask(q) {
   q = (q || '').trim(); if (!q) return;
@@ -709,7 +772,7 @@ document.addEventListener('click', e => {
     case 'go': go(view); break;
     case 'poi': {
       const p = poi(id);
-      if (p) record('景点', '查看「' + p.name + '」', p.city || p.cat, { type: 'poi', id });
+      if (p) record('景点', '查看「' + p.name + '」', p.cat, { type: 'poi', id });
       go('poi', id); break;
     }
     case 'route': record('路线', '查看路线：' + (route(id) || {}).name, '', { type: 'route', id }); go('route', id); break;
@@ -738,7 +801,7 @@ document.addEventListener('click', e => {
       const p = poi(id); if (!p) break;
       S.qaMsgs.push({ role: 'user', text: '讲讲「' + p.name + '」' });
       S.qaMsgs.push({ role: 'bot', text: p.why, src: p.id });
-      record('问答', '问「' + p.name + '」', '命中景点', { type: 'poi', id });
+      record('问答', '问「' + p.name + '」', '命中讲解点', { type: 'poi', id });
       go('qa'); break;
     }
     case 'askQuick': ask(el.dataset.q); break;
@@ -746,15 +809,15 @@ document.addEventListener('click', e => {
     case 'login': openLogin(); break;
     case 'closeLogin': { const m = $('.mask'); if (m) m.remove(); break; }
     case 'loginSubmit': {
-      const u = ($('#loginUser') || {}).value || '旅迹访客';
-      S.logged = true; S.nick = u.trim() || '旅迹访客'; save();
+      const u = ($('#loginUser') || {}).value || '巷陌访客';
+      S.logged = true; S.nick = u.trim() || '巷陌访客'; save();
       const m = $('.mask'); if (m) m.remove();
       record('系统', '登录（演示）', '账号 ' + S.nick, null);
       render(); toast('已登录（演示）'); break;
     }
     case 'logout': S.logged = false; S.nick = '游客'; save(); record('系统', '退出登录', '', null); render(); toast('已退出'); break;
     case 'sharecard': shareCard(); break;
-    case 'locate': record('出行', '模拟定位', '已高亮最近景点（示例）', null); toast('已定位到老忠实附近（示例）'); break;
+    case 'locate': record('出行', '模拟定位', '已高亮最近讲解点（示例）', null); toast('已定位到老忠实附近（示例）'.replace('老忠实', site().pois[0].name)); break;
     case 'about': go('about'); break;
     case 'theme': document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'night' ? 'paper' : 'night'; break;
   }
@@ -772,13 +835,13 @@ function renderSearchList() {
   const card = $('#main .card:nth-of-type(2)');
   if (!card) return;
   const label = card.querySelector('.label');
-  if (label) label.textContent = '园内景点 · ' + list.length;
+  if (label) label.textContent = '附近讲解点 · ' + list.length;
   const rows = list.length ? list.map(p => `
     <div class="row"><span class="no" style="border-color:${p.color};color:${p.color}">${esc(p.cat)}</span>
     <div class="t"><b>${esc(p.name)}</b><small>${esc(p.hook)}</small></div>
     <span class="muted mono">${p.dist}m</span>
     <button class="btn sm" data-act="poi" data-id="${p.id}">进 ›</button></div>`).join('')
-    : `<div class="empty">没有匹配的景点，换个关键词试试。</div>`;
+    : `<div class="empty">没有匹配的讲解点，换个关键词试试。</div>`;
   const old = card.querySelectorAll('.row,.empty');
   old.forEach(n => n.remove());
   card.insertAdjacentHTML('beforeend', rows);
