@@ -23,3 +23,7 @@ coverage/
 .vscode/
 .idea/
 .DS_Store
+
+# local data & storage
+data/
+storage/
