@@ -375,6 +375,7 @@ function applySeason() {
   document.body.dataset.site = site().slug;
   document.body.dataset.season = S.season;
   document.body.dataset.weather = S.weather;
+  wxStart(S.weather);
   document.querySelectorAll('.seasonBtn').forEach(b => { b.textContent = seasonName(S.season) + ' · ' + weatherName(S.weather); });
   try { localStorage.setItem(LS.season, S.season); localStorage.setItem(LS.weather, S.weather); } catch (e) {}
 }
@@ -1115,6 +1116,115 @@ document.addEventListener('change', e => {
     toast(el.checked ? '以后打开会先显示欢迎页' : '已关闭欢迎页，下次直接进入');
   }
 });
+
+/* ===== 天气粒子：随机雨雪（Canvas，各落各的，不排网格） ===== */
+const WX = { cv: null, cx: null, raf: 0, w: 0, h: 0, dpr: 1, type: '', items: [], last: 0 };
+const wrnd = (a, b) => a + Math.random() * (b - a);
+function wxSetup() {
+  if (!WX.cv) {
+    WX.cv = document.getElementById('wx');
+    if (!WX.cv) return false;
+    WX.cx = WX.cv.getContext('2d');
+    window.addEventListener('resize', wxResize);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stopWx();
+      else if (WX.type === 'rain' || WX.type === 'snow') startWx();
+    });
+  }
+  wxResize();
+  return true;
+}
+function wxResize() {
+  if (!WX.cv) return;
+  WX.dpr = Math.min(window.devicePixelRatio || 1, 2);
+  WX.w = window.innerWidth; WX.h = window.innerHeight;
+  WX.cv.width = Math.round(WX.w * WX.dpr);
+  WX.cv.height = Math.round(WX.h * WX.dpr);
+  WX.cx.setTransform(WX.dpr, 0, 0, WX.dpr, 0, 0);
+  if (WX.type === 'rain' || WX.type === 'snow') wxSeed(WX.type);
+}
+function wxSeed(type) {
+  WX.items = [];
+  const area = Math.max(1, WX.w * WX.h);
+  if (type === 'snow') {
+    const n = Math.min(320, Math.max(80, Math.round(area / 8600)));
+    for (let i = 0; i < n; i++) {
+      const far = Math.random() < 0.55;
+      WX.items.push({
+        x: Math.random() * WX.w, y: Math.random() * WX.h,
+        r: far ? wrnd(0.8, 1.8) : wrnd(1.8, 3.4),
+        v: far ? wrnd(7, 15) : wrnd(22, 48),
+        drift: wrnd(-16, 16), sway: wrnd(5, 20),
+        phase: Math.random() * Math.PI * 2,
+        a: far ? wrnd(0.16, 0.40) : wrnd(0.50, 0.92)
+      });
+    }
+  } else if (type === 'rain') {
+    const n = Math.min(460, Math.max(120, Math.round(area / 4200)));
+    for (let i = 0; i < n; i++) {
+      const far = Math.random() < 0.42;
+      WX.items.push({
+        x: Math.random() * (WX.w + 160) - 80, y: Math.random() * WX.h,
+        len: far ? wrnd(6, 12) : wrnd(12, 26),
+        v: far ? wrnd(230, 420) : wrnd(520, 920),
+        slant: wrnd(-0.24, -0.08),
+        a: far ? wrnd(0.05, 0.13) : wrnd(0.13, 0.30),
+        wdt: far ? 0.7 : wrnd(0.9, 1.6)
+      });
+    }
+  }
+}
+function startWx() {
+  if (!WX.cv && !wxSetup()) return;
+  if (WX.raf) cancelAnimationFrame(WX.raf);
+  WX.last = 0;
+  const loop = (t) => {
+    const dt = WX.last ? Math.min(0.05, (t - WX.last) / 1000) : 0.016;
+    WX.last = t;
+    wxDraw(t, dt);
+    WX.raf = requestAnimationFrame(loop);
+  };
+  WX.raf = requestAnimationFrame(loop);
+}
+function stopWx() { if (WX.raf) cancelAnimationFrame(WX.raf); WX.raf = 0; }
+function wxStart(type) {
+  if (!WX.cv && !wxSetup()) return;
+  if (type !== 'rain' && type !== 'snow') {
+    stopWx(); WX.type = type;
+    WX.cx.clearRect(0, 0, WX.w, WX.h);
+    return;
+  }
+  WX.type = type; wxSeed(type); startWx();
+}
+function wxDraw(t, dt) {
+  const cx = WX.cx; if (!cx || !WX.items.length) { if (cx) cx.clearRect(0, 0, WX.w, WX.h); return; }
+  cx.clearRect(0, 0, WX.w, WX.h);
+  if (WX.type === 'snow') {
+    for (const f of WX.items) {
+      f.y += f.v * dt;
+      f.x += (f.drift + Math.sin(t / 1400 + f.phase) * f.sway) * dt;
+      if (f.y > WX.h + 6) { f.y = -6; f.x = Math.random() * WX.w; }
+      if (f.x < -12) f.x = WX.w + 12; else if (f.x > WX.w + 12) f.x = -12;
+      cx.beginPath();
+      cx.fillStyle = 'rgba(255,255,255,' + f.a + ')';
+      cx.arc(f.x, f.y, f.r, 0, 6.2832);
+      cx.fill();
+    }
+  } else if (WX.type === 'rain') {
+    cx.lineCap = 'round';
+    for (const d of WX.items) {
+      d.y += d.v * dt;
+      d.x += d.v * d.slant * dt;
+      if (d.y > WX.h + 30) { d.y = wrnd(-50, -6); d.x = Math.random() * (WX.w + 160) - 80; }
+      cx.beginPath();
+      cx.strokeStyle = 'rgba(150,172,184,' + d.a + ')';
+      cx.lineWidth = d.wdt;
+      cx.moveTo(d.x, d.y);
+      cx.lineTo(d.x + d.slant * d.len, d.y + d.len);
+      cx.stroke();
+    }
+  }
+}
 
 /* ===== 地图缩放 / 平移（离线 SVG，无需在线地图 API） ===== */
 const MZ = { s: 1, panX: 0, panY: 0, moved: 0 };
