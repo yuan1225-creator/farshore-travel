@@ -410,14 +410,14 @@ h1,.lead,.kicker{text-shadow:0 1px 0 rgba(255,255,255,.55),0 0 22px rgba(255,255
 
 /* ===== 欢迎界面（3 秒自动进入 / 点击跳过 / 用户可关） ===== */
 .splash-lock{overflow:hidden}
-.splash{position:fixed;inset:0;z-index:1000;display:flex;overflow:auto;background:#12231c;
+.splash{position:fixed;inset:0;z-index:1000;display:flex;overflow:auto;background:#e9e4d8;
   opacity:0;transition:opacity .4s ease}
 .splash.in{opacity:1}
 .splash.out{opacity:0;pointer-events:none}
 .splash::before{content:"";position:absolute;inset:0;background-image:var(--bg-photo);background-size:cover;
-  background-position:center;filter:blur(3px) brightness(.5) saturate(.92);z-index:-2}
+  background-position:center;filter:blur(2px) brightness(.92) saturate(.95);z-index:-2}
 .splash::after{content:"";position:absolute;inset:0;
-  background:linear-gradient(180deg,rgba(18,37,31,.42),rgba(8,20,15,.88));z-index:-1}
+  background:linear-gradient(180deg,rgba(20,50,40,.30),rgba(9,26,20,.58));z-index:-1}
 .sp-inner{position:relative;width:min(92vw,520px);margin:auto;padding:clamp(26px,6vh,64px) clamp(22px,5vw,46px);
   color:#f3ede1;animation:spUp .65s cubic-bezier(.2,.7,.2,1) both}
 @keyframes spUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
