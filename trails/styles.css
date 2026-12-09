@@ -490,23 +490,66 @@ h1,.lead,.kicker{text-shadow:0 1px 0 rgba(255,255,255,.55),0 0 22px rgba(255,255
 .share-card .grid{gap:10px;padding:0 16px 16px}
 
 /* ===== 季节与天气：背景随季节切换，天气是极淡的自然层（不做花哨特效） ===== */
-body[data-season="spring"]{--bg-photo:url('./season-spring.jpg')}
-body[data-season="summer"]{--bg-photo:url('./season-summer.jpg')}
-body[data-season="autumn"]{--bg-photo:url('./season-autumn.jpg')}
-body[data-season="winter"]{--bg-photo:url('./season-winter.jpg')}
-.wx{position:fixed;inset:0;pointer-events:none;z-index:-1;transition:opacity .5s ease}
-body[data-weather="sunny"] .wx{background:none}
+body[data-site="kuanzhai"]{--bg-photo:url('./site-kuanzhai.jpg')}
+body[data-site="jinli"]{--bg-photo:url('./site-jinli.jpg')}
+body[data-site="pingjiang"]{--bg-photo:url('./site-pingjiang.jpg')}
+body[data-site="ciqikou"]{--bg-photo:url('./site-ciqikou.jpg')}
+body[data-site="sanfang"]{--bg-photo:url('./site-sanfang.jpg')}
+body[data-site="zhongyang"]{--bg-photo:url('./site-zhongyang.jpg')}
+/* 季节只调光，不换图 */
+body[data-season="spring"]::before{filter:brightness(1.03) saturate(1.05)}
+body[data-season="summer"]::before{filter:brightness(1.01) saturate(1.10)}
+body[data-season="autumn"]::before{filter:brightness(1.04) saturate(1.08) sepia(.06)}
+body[data-season="winter"]::before{filter:brightness(1.07) saturate(.84) hue-rotate(4deg)}
+.wx{position:fixed;inset:0;pointer-events:none;z-index:-1;transition:opacity .5s ease;overflow:hidden}
+.wx::before,.wx::after{content:"";position:absolute;inset:0;pointer-events:none}
+body[data-weather="sunny"] .wx,body[data-weather="sunny"] .wx::before,body[data-weather="sunny"] .wx::after{background:none;animation:none}
+/* 阴雨连绵：一层密雨丝 + 一层远雨 + 湿地反光 */
 body[data-weather="rain"] .wx{
-  background-image:repeating-linear-gradient(112deg,rgba(84,104,116,.10) 0 1px,transparent 1px 10px);
-  animation:wxRain 1.8s linear infinite}
-@keyframes wxRain{from{background-position:0 0}to{background-position:-40px 240px}}
+  background-image:
+    repeating-linear-gradient(107deg,rgba(96,114,124,.13) 0 1px,transparent 1px 7px),
+    repeating-linear-gradient(102deg,rgba(120,138,148,.07) 0 1px,transparent 1px 18px);
+  animation:wxRain 1.1s linear infinite}
+@keyframes wxRain{
+  from{background-position:0 0,0 0}
+  to{background-position:-56px 280px,-26px 252px}}
+body[data-weather="rain"] .wx::before{
+  background:linear-gradient(180deg,rgba(110,130,142,.10),transparent 38%,transparent 60%,rgba(110,130,142,.12));}
+body[data-weather="rain"] .wx::after{
+  background:linear-gradient(0deg,rgba(190,205,212,.16),transparent 22%);}
+body[data-weather="rain"]::before{filter:brightness(.95) saturate(.9)}
+/* 雪：近雪粒 + 远雪片 + 冷蓝底 + 暖灯窗光 + 雪地反光 + 薄雾 */
 body[data-weather="snow"] .wx{
-  background-image:radial-gradient(rgba(255,255,255,.60) 1px,transparent 1.7px);
-  background-size:28px 28px;
-  animation:wxSnow 14s linear infinite}
-@keyframes wxSnow{from{background-position:0 0}to{background-position:56px 280px}}
+  background-image:
+    radial-gradient(rgba(255,255,255,.78) 1.1px,transparent 1.8px),
+    radial-gradient(rgba(255,255,255,.42) 1.6px,transparent 2.4px);
+  background-size:20px 20px,46px 46px;
+  animation:wxSnowNear 9s linear infinite}
+@keyframes wxSnowNear{
+  from{background-position:0 0,0 0}
+  to{background-position:64px 300px,22px 250px}}
+body[data-weather="snow"] .wx::before{
+  background:
+    radial-gradient(420px 300px at 78% 22%,rgba(255,198,124,.16),transparent 62%),
+    radial-gradient(260px 180px at 14% 80%,rgba(255,172,112,.11),transparent 66%),
+    radial-gradient(70% 34% at 50% 102%,rgba(236,246,255,.26),transparent 72%),
+    linear-gradient(180deg,rgba(214,232,246,.10),transparent 42%,rgba(214,232,246,.08));}
+body[data-weather="snow"] .wx::after{
+  background-image:radial-gradient(rgba(255,255,255,.34) 2.6px,transparent 3.4px);
+  background-size:120px 120px;
+  animation:wxSnowFar 24s linear infinite}
+@keyframes wxSnowFar{
+  from{background-position:0 0}
+  to{background-position:-34px 120px}}
+body[data-weather="snow"]::before{filter:brightness(1.10) saturate(.8) hue-rotate(5deg)}
+/* 雾：薄雾 + 呼吸 */
 body[data-weather="fog"] .wx{
-  background:linear-gradient(180deg,rgba(246,244,238,.24),rgba(246,244,238,.44) 48%,rgba(246,244,238,.14))}
+  background:linear-gradient(180deg,rgba(246,244,238,.26),rgba(246,244,238,.44) 46%,rgba(246,244,238,.14));
+  animation:wxFog 16s ease-in-out infinite}
+@keyframes wxFog{0%,100%{opacity:.9}50%{opacity:.66}}
+body[data-weather="fog"] .wx::before{
+  background:radial-gradient(60% 40% at 40% 60%,rgba(250,248,242,.22),transparent 70%);}
+body[data-weather="fog"]::before{filter:brightness(1.03) contrast(.97) saturate(.95)}
 .seasonBtn{white-space:nowrap}
 .seasonBtn::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;
   background:var(--brick);margin-right:5px;vertical-align:1px;opacity:.85}
