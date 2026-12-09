@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>巷陌 · 全国人文街区导览</title>
+<meta name="theme-color" content="#F3EFE5" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<div class="app">
+  <aside class="brandAside">
+    <div class="ba-head"><span class="ba-mark">巷</span><b>巷陌</b><em>FIELD NOTES</em></div>
+    <svg class="ba-land" viewBox="0 0 300 190" aria-hidden="true">
+      <circle cx="222" cy="52" r="34" fill="#c9714b" opacity=".5"/>
+      <path d="M0 142 54 106l40 26 44-40 52 46 40-26 70 40v44H0Z" fill="#0e2b22" opacity=".9"/>
+      <path d="M0 168 62 144l52 22 60-32 60 30 66-16v42H0Z" fill="#0a1f19"/>
+      <path d="M40 84q8-6 16 0M64 76q8-6 16 0" stroke="#f3ede1" stroke-width="1.2" fill="none" opacity=".35" stroke-linecap="round"/>
+    </svg>
+    <p class="ba-kicker">II · 街区导览</p>
+    <h2 class="ba-title">去听<br>没写进<br><em>攻略的巷。</em></h2>
+    <p class="ba-copy">把路线、讲解、照片与特产，收进同一本手账。出发前整理，途中记录，回来再翻。</p>
+    <figure class="ba-ticket">
+      <div class="bt-main">
+        <div class="bt-head"><span>ITINERARY / 行程</span><span>NO. 01</span></div>
+        <b id="baSite">宽窄巷子</b>
+        <div class="bt-route"><span>成都</span><i></i><span>少城</span><i></i><span>宽窄</span></div>
+        <small id="baMeta">2人 · 建筑 · 适中</small>
+      </div>
+      <div class="bt-stub"><span>CD</span><b>04</b><span>STOPS</span></div>
+    </figure>
+    <footer class="ba-foot"><div><b>4</b><span>讲解</span></div><div><b>2</b><span>路线</span></div><div><b>6</b><span>城市</span></div></footer>
+  </aside>
+  <div class="shell">
+  <header class="top">
+    <span class="seal" aria-hidden="true">巷</span>
+    <span class="brand">巷陌</span>
+    <label class="site" aria-label="切换景区">
+      <select id="siteSel" data-act="site"></select>
+    </label>
+    <span class="sp"></span>
+    <nav class="nav" id="nav"></nav>
+    <a class="helpBtn" href="./help.html">帮助</a>
+    <button class="tool" data-act="theme" aria-label="切换主题" title="主题">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 14.5A8 8 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+    </button>
+  </header>
+  <main class="main" id="main"></main>
+  <nav class="tabbar" id="tabbar">
+    <button class="tab" data-act="go" data-view="ai"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/></svg>AI</button>
+    <button class="tab" data-act="go" data-view="social"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/></svg>Social</button>
+  </nav>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="./app.js"></script>
+</body>
+</html>
