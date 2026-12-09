@@ -1,6 +1,6 @@
 
 /* ================= 数据 ================= */
-const SITES=[
+let SITES=[
  {slug:'kuanzhai',name:'宽窄巷子',city:'成都',tag:'清代少城 · 三条老巷',char:'宽',pois:[
   {id:'kz1',name:'拴马石院落',cat:'建筑',dur:168,dist:120,hook:'门口这块石头，是古代版的“停车桩”。'},
   {id:'kz2',name:'宽巷子门头群',cat:'建筑',dur:142,dist:80,hook:'一条巷子里，门头就是各家的名片。'},
@@ -444,5 +444,36 @@ document.addEventListener('click',e=>{
  if(o){POSTS.unshift({id:'rv'+id,author:'我',role:'游客',badge:'游客',site:site().name,time:'刚刚',text:`给「${o.name}」打了 ${rating} 星。${text}`,tags:['评价','复购'],likes:0,comments:0});saveAll()}
  render();toast('评价已提交，并同步到说说')
 });
+
+
+/* ===== 接入 NestJS 后端（未配置或失败时回退本地示例数据） ===== */
+(async function () {
+  try {
+    var api = window.XiangmoAPI;
+    if (!api || !api.base) return;
+    var list = await api.sites();
+    if (!Array.isArray(list) || !list.length) return;
+    var mapped = list.map(function (s) {
+      return {
+        slug: s.slug, name: s.name, city: s.city || '', tag: s.tagline || s.tag || '',
+        char: s.char || (s.name || '巷').slice(0, 1),
+        pois: (s.pois || []).map(function (p, i) {
+          return { id: p.id || ('p' + i), name: p.name, cat: p.category || p.cat || '建筑',
+            dur: p.duration || p.dur || 120, dist: p.distance || p.dist || 100, hook: p.hook || '' };
+        }),
+        routes: (s.routes || []).map(function (r, i) {
+          return { id: r.id || ('r' + i), name: r.name, theme: r.theme || '综合',
+            min: r.minutes || r.min || 60, stops: r.stops || [] };
+        })
+      };
+    }).filter(function (s) { return s.pois.length });
+    if (!mapped.length) return;
+    SITES.length = 0; Array.prototype.push.apply(SITES, mapped);
+    S.site = SITES[0].slug; render();
+    console.log('[xiangmo] 已接入后端站点数据');
+  } catch (e) {
+    console.warn('[xiangmo] 后端未就绪，使用本地示例数据：', e && e.message);
+  }
+})();
 
 render();
