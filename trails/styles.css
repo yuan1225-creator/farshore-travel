@@ -488,3 +488,31 @@ h1,.lead,.kicker{text-shadow:0 1px 0 rgba(255,255,255,.55),0 0 22px rgba(255,255
 .sc-hero small{opacity:.85;margin-top:4px;font-size:12px}
 .share-card .prose{padding:12px 16px 0;margin:0}
 .share-card .grid{gap:10px;padding:0 16px 16px}
+
+/* ===== 季节与天气：背景随季节切换，天气是极淡的自然层（不做花哨特效） ===== */
+body[data-season="spring"]{--bg-photo:url('./season-spring.jpg')}
+body[data-season="summer"]{--bg-photo:url('./season-summer.jpg')}
+body[data-season="autumn"]{--bg-photo:url('./season-autumn.jpg')}
+body[data-season="winter"]{--bg-photo:url('./season-winter.jpg')}
+.wx{position:fixed;inset:0;pointer-events:none;z-index:-1;transition:opacity .5s ease}
+body[data-weather="sunny"] .wx{background:none}
+body[data-weather="rain"] .wx{
+  background-image:repeating-linear-gradient(112deg,rgba(84,104,116,.10) 0 1px,transparent 1px 10px);
+  animation:wxRain 1.8s linear infinite}
+@keyframes wxRain{from{background-position:0 0}to{background-position:-40px 240px}}
+body[data-weather="snow"] .wx{
+  background-image:radial-gradient(rgba(255,255,255,.60) 1px,transparent 1.7px);
+  background-size:28px 28px;
+  animation:wxSnow 14s linear infinite}
+@keyframes wxSnow{from{background-position:0 0}to{background-position:56px 280px}}
+body[data-weather="fog"] .wx{
+  background:linear-gradient(180deg,rgba(246,244,238,.24),rgba(246,244,238,.44) 48%,rgba(246,244,238,.14))}
+.seasonBtn{white-space:nowrap}
+.seasonBtn::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;
+  background:var(--brick);margin-right:5px;vertical-align:1px;opacity:.85}
+.season-sheet{max-width:420px}
+.season-row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px}
+.season-pick{flex:1;min-width:64px;height:38px;border-radius:8px;border:1px solid var(--line);
+  background:rgba(255,255,255,.42);font-size:13px;color:var(--ink2)}
+.season-pick.on{background:var(--brick);color:#fff;border-color:var(--brick)}
+.season-note{font-size:11.5px;color:var(--ink3);margin:8px 0 0;line-height:1.6}
