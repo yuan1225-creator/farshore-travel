@@ -335,7 +335,13 @@ function render() {
     map: vMap, poi: vPoi, routes: vRoutes, route: vRoute, share: vShare,
     mine: vMine, qa: vQa, recognize: vRecognize, about: vAbout
   }[S.view] || vMap)();
+  fitMaps();
 }
+
+function fitMaps() {
+  applyMapZoom();
+}
+window.addEventListener('resize', fitMaps);
 
 function updateSide() {
   const st = site();
@@ -370,7 +376,7 @@ function vMap() {
           <button data-act="zoomOut" aria-label="缩小">－</button>
           <button data-act="zoomReset" aria-label="复位">⟳</button>
         </div>
-        <div class="mapbox">${mapSVG(st)}</div>
+        ${mapSVG(st)}
       </div>
       <div class="map-legend">
         <span><i class="lg-route"></i>主巷</span>
@@ -409,9 +415,9 @@ function vMap() {
 function mapSVG(st) {
   const pois = st.pois.slice(0, 6);
   const positions = [[92,158],[150,206],[330,128],[205,96],[322,160],[118,54]];
-  return `<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(st.name)} 街区图">
+  return `<svg viewBox="0 0 400 240" role="img" aria-label="${esc(st.name)} 街区图">
     <rect width="400" height="240" fill="var(--qb)"/>
-    <g id="mapZoom" transform="translate(0 0) scale(1)">
+    <g id="mapZoom" transform="translate(200 120) scale(1) translate(-200 -120)">
     <path d="M-10 86 C 90 72 200 100 410 80" fill="none" stroke="var(--qr)" stroke-width="18" stroke-linecap="round"/>
     <path d="M-10 172 C 110 160 240 190 410 166" fill="none" stroke="var(--qr)" stroke-width="15" stroke-linecap="round"/>
     <path d="M150 -10 C 146 80 166 160 150 250" fill="none" stroke="var(--qr)" stroke-width="14"/>
@@ -941,9 +947,9 @@ document.addEventListener('click', e => {
       else copyShare();
       break;
     }
-    case 'zoomIn': MZ.s = Math.min(3.2, MZ.s * 1.25); applyMapZoom(); break;
+    case 'zoomIn': MZ.s = Math.min(2.6, MZ.s * 1.25); applyMapZoom(); break;
     case 'zoomOut': MZ.s = Math.max(1, MZ.s / 1.25); applyMapZoom(); break;
-    case 'zoomReset': MZ.s = 1; MZ.tx = 0; MZ.ty = 0; applyMapZoom(); break;
+    case 'zoomReset': MZ.s = 1; MZ.panX = 0; MZ.panY = 0; applyMapZoom(); break;
     case 'shareOpen': {
       location.hash = '#/poi/' + id;
       setTimeout(() => {
@@ -1005,24 +1011,27 @@ document.addEventListener('change', e => {
 });
 
 /* ===== 地图缩放 / 平移（离线 SVG，无需在线地图 API） ===== */
-const MZ = { s: 1, tx: 0, ty: 0, moved: 0 };
+const MZ = { s: 1, panX: 0, panY: 0, moved: 0 };
 function applyMapZoom() {
   const g = document.getElementById('mapZoom');
   if (!g) return;
-  g.setAttribute('transform', `translate(${MZ.tx} ${MZ.ty}) scale(${MZ.s})`);
+  const s = MZ.s;
+  const cx = 200 + MZ.panX / 2.6;
+  const cy = 120 + MZ.panY / 2.6;
+  g.setAttribute('transform', `translate(${cx} ${cy}) scale(${s}) translate(-200 -120)`);
 }
 const touchDist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 let mapDrag = null, mapPinch = null;
 document.addEventListener('mousedown', e => {
   const q = e.target.closest('.qmap'); if (!q) return;
-  mapDrag = { x: e.clientX, y: e.clientY, tx: MZ.tx, ty: MZ.ty, moved: false };
+  mapDrag = { x: e.clientX, y: e.clientY, panX: MZ.panX, panY: MZ.panY, moved: false };
 });
 document.addEventListener('mousemove', e => {
   if (!mapDrag) return;
   const dx = e.clientX - mapDrag.x, dy = e.clientY - mapDrag.y;
   if (Math.abs(dx) + Math.abs(dy) > 5) mapDrag.moved = true;
   if (!mapDrag.moved) return;
-  MZ.tx = mapDrag.tx + dx; MZ.ty = mapDrag.ty + dy; applyMapZoom();
+  MZ.panX = mapDrag.panX + dx; MZ.panY = mapDrag.panY + dy; applyMapZoom();
 });
 document.addEventListener('mouseup', () => {
   if (mapDrag && mapDrag.moved) MZ.moved = Date.now();
@@ -1031,7 +1040,7 @@ document.addEventListener('mouseup', () => {
 document.addEventListener('wheel', e => {
   const q = e.target.closest('.qmap'); if (!q) return;
   e.preventDefault();
-  MZ.s = Math.min(3.2, Math.max(1, MZ.s + (e.deltaY < 0 ? 0.2 : -0.2)));
+  MZ.s = Math.min(2.6, Math.max(1, MZ.s + (e.deltaY < 0 ? 0.2 : -0.2)));
   applyMapZoom();
 }, { passive: false });
 document.addEventListener('touchstart', e => {
@@ -1040,7 +1049,7 @@ document.addEventListener('touchstart', e => {
 document.addEventListener('touchmove', e => {
   if (mapPinch && e.touches.length === 2) {
     const d = touchDist(e.touches);
-    MZ.s = Math.min(3.2, Math.max(1, mapPinch.s * (d / mapPinch.d)));
+    MZ.s = Math.min(2.6, Math.max(1, mapPinch.s * (d / mapPinch.d)));
     applyMapZoom();
   }
 }, { passive: true });
