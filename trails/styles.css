@@ -407,3 +407,54 @@ h1,.lead,.kicker{text-shadow:0 1px 0 rgba(255,255,255,.55),0 0 22px rgba(255,255
 .stat4 .k span{color:#4d5a52}
 .rc-top .mono,.aud-subs .muted{color:#4d5a52}
 .crumb,.crumb button{color:#3d4a42}
+
+/* ===== 欢迎界面（3 秒自动进入 / 点击跳过 / 用户可关） ===== */
+.splash-lock{overflow:hidden}
+.splash{position:fixed;inset:0;z-index:1000;display:flex;overflow:auto;background:#12231c;
+  opacity:0;transition:opacity .4s ease}
+.splash.in{opacity:1}
+.splash.out{opacity:0;pointer-events:none}
+.splash::before{content:"";position:absolute;inset:0;background-image:var(--bg-photo);background-size:cover;
+  background-position:center;filter:blur(3px) brightness(.5) saturate(.92);z-index:-2}
+.splash::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(18,37,31,.42),rgba(8,20,15,.88));z-index:-1}
+.sp-inner{position:relative;width:min(92vw,520px);margin:auto;padding:clamp(26px,6vh,64px) clamp(22px,5vw,46px);
+  color:#f3ede1;animation:spUp .65s cubic-bezier(.2,.7,.2,1) both}
+@keyframes spUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+.sp-head{display:flex;align-items:center;gap:10px}
+.sp-seal{width:44px;height:44px;border-radius:5px;background:var(--brick);display:grid;place-items:center;
+  font-family:var(--serif);font-size:24px;font-weight:700;color:#fff;box-shadow:0 8px 18px -10px rgba(0,0,0,.8)}
+.sp-head b{font-family:var(--serif);font-size:22px;letter-spacing:.05em}
+.sp-head em{font-style:normal;font-family:var(--mono);font-size:9px;letter-spacing:.24em;opacity:.55}
+.sp-kicker{font-family:var(--mono);font-size:10px;letter-spacing:.26em;text-transform:uppercase;opacity:.55;margin:26px 0 10px}
+.sp-title{font-family:var(--serif);font-size:clamp(34px,7.4vw,46px);line-height:1.22;font-weight:700;margin:0 0 14px;
+  text-shadow:0 2px 18px rgba(0,0,0,.35)}
+.sp-title em{font-style:normal;color:#d9a184}
+.sp-copy{font-size:13px;line-height:1.9;opacity:.72;max-width:26ch;margin:0 0 22px}
+.sp-ticket{display:flex;border:1px solid rgba(243,237,225,.3);border-radius:2px;position:relative;
+  background:linear-gradient(180deg,rgba(243,237,225,.12),rgba(243,237,225,.04));
+  box-shadow:0 20px 36px -16px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.12)}
+.sp-ticket::before,.sp-ticket::after{content:"";position:absolute;top:50%;width:14px;height:14px;border-radius:50%;
+  background:#12231c;transform:translateY(-50%)}
+.sp-ticket::before{left:-8px}.sp-ticket::after{right:-8px}
+.spt-main{flex:1;padding:12px 14px;min-width:0}
+.spt-head{display:flex;justify-content:space-between;font-family:var(--mono);font-size:8px;letter-spacing:.16em;opacity:.6}
+.spt-main b{display:block;font-family:var(--serif);font-size:17px;margin-top:8px}
+.spt-route{display:flex;align-items:center;gap:6px;font-size:10px;opacity:.72;margin-top:7px}
+.spt-route i{flex:1;height:1px;background:rgba(243,237,225,.34)}
+.spt-main small{display:block;font-size:9px;opacity:.6;margin-top:7px}
+.spt-stub{width:62px;border-left:1px dashed rgba(243,237,225,.45);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:2px}
+.spt-stub span{font-family:var(--mono);font-size:8px;letter-spacing:.14em;opacity:.55}
+.spt-stub b{font-family:var(--serif);font-size:25px}
+.sp-stats{display:flex;gap:26px;margin-top:22px}
+.sp-stats b{display:block;font-family:var(--mono);font-size:19px}
+.sp-stats span{font-size:10px;opacity:.55}
+.sp-actions{display:flex;flex-direction:column;align-items:flex-start;gap:14px;margin-top:26px}
+.sp-go{align-self:stretch;height:46px;border-radius:8px;background:var(--brick);color:#fff;font-size:14px;
+  font-weight:600;letter-spacing:.04em;box-shadow:0 12px 24px -14px rgba(169,87,53,.9)}
+.sp-go:hover{filter:brightness(1.07)}
+.sp-pref{display:flex;align-items:center;gap:8px;font-size:12px;opacity:.75;cursor:pointer}
+.sp-pref input{width:15px;height:15px;accent-color:var(--brick)}
+.sp-cd{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;opacity:.5;margin:18px 0 0}
+@media(max-height:720px){.sp-title{font-size:32px}.sp-kicker{margin-top:14px}.sp-ticket,.sp-stats{margin-top:16px}}
