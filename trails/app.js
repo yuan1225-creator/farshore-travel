@@ -183,7 +183,7 @@ const RECOG_POOL = [
 
 /* ---------- 状态 ---------- */
 const LS = {
-  flows: 'xm3.flows', favs: 'xm3.favs', logged: 'xm3.logged', site: 'xm3.site', nick: 'xm3.nick'
+  flows: 'xm3.flows', favs: 'xm3.favs', logged: 'xm3.logged', site: 'xm3.site', nick: 'xm3.nick', splash: 'xm3.splash'
 };
 const S = {
   site: 0, view: 'map', poiId: null, routeId: null,
@@ -665,6 +665,7 @@ function vAbout() {
     <div class="card"><h3>怎么用</h3><ol class="prose"><li>顶部切换街区；在「地图」选讲解点，或点圆点。</li><li>进入讲解点听音频、看「为什么重要」「值得看」。</li><li>按「路线」成线走，走完在「我的」看过去三十条旅游出行。</li></ol></div>
     <div class="card"><h3>隐私与数据</h3><p class="prose">演示环境不需要注册即可浏览；出行记录、收藏仅保存在你这台设备的浏览器本地（localStorage），清理缓存会清空。定位与摄像头只在用到时申请，拒绝也可正常浏览与听讲解。</p></div>
     <div class="card"><h3>说明</h3><p class="prose">本页为前端演示：音频为模拟播放器，登录为演示账号，识别为示例结果；接入后端后可替换为真实接口（见 api.js 的 ENDPOINTS）。</p></div>
+    <button class="btn ghost wide" data-act="splashAgain" style="margin-top:10px">重新显示欢迎页</button>
     <div class="foot"><span>巷陌 · 全国人文街区导览 · 演示版</span><nav><button data-act="go" data-view="map">回到地图</button></nav></div>
   </div>`;
 }
@@ -819,6 +820,10 @@ document.addEventListener('click', e => {
     case 'sharecard': shareCard(); break;
     case 'locate': record('出行', '模拟定位', '已高亮最近讲解点（示例）', null); toast('已定位到老忠实附近（示例）'.replace('老忠实', site().pois[0].name)); break;
     case 'about': go('about'); break;
+    case 'splashGo': dismissSplash(); break;
+    case 'splashAgain':
+      try { localStorage.setItem(LS.splash, '1'); } catch (e) {}
+      showSplash(true); break;
     case 'theme': document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'night' ? 'paper' : 'night'; break;
   }
 });
@@ -861,7 +866,74 @@ document.addEventListener('change', e => {
     record('识别', '拍照识别：' + r.name, '置信度 ' + Math.round(r.conf * 100) + '%', { type: 'poi', id: r.poi });
     render(); toast('识别完成');
   }
+  if (el.dataset.act === 'splashPref') {
+    try { localStorage.setItem(LS.splash, el.checked ? '1' : '0'); } catch (e) {}
+    toast(el.checked ? '以后打开会先显示欢迎页' : '已关闭欢迎页，下次直接进入');
+  }
 });
+
+/* ===== 欢迎界面：3 秒自动进入 / 任意处点击跳过 / 用户可关闭 ===== */
+let splashCdTimer = null;
+function showSplash(force) {
+  if (!force && localStorage.getItem(LS.splash) === '0') return false;
+  const old = document.getElementById('splash');
+  if (old) old.remove();
+  const first = SITES[0];
+  const showPref = localStorage.getItem(LS.splash) !== '0';
+  const el = document.createElement('div');
+  el.className = 'splash';
+  el.id = 'splash';
+  el.innerHTML = `
+    <div class="sp-inner">
+      <div class="sp-head"><span class="sp-seal">巷</span><b>巷陌</b><em>FIELD NOTES</em></div>
+      <p class="sp-kicker">全国人文街区 · GUIDE</p>
+      <h1 class="sp-title">没有讲解<br>没有导游的<br><em>街，我们来讲。</em></h1>
+      <p class="sp-copy">点开即用，边走边听。把讲解、路线与出行记录，收进同一本手账。</p>
+      <figure class="sp-ticket">
+        <div class="spt-main">
+          <div class="spt-head"><span>NOW / 当前</span><span>NO. ${first.no}</span></div>
+          <b>${esc(first.name)}</b>
+          <div class="spt-route"><span>${esc(first.route[0])}</span><i></i><span>${esc(first.route[1])}</span><i></i><span>${esc(first.route[2])}</span></div>
+          <small>${first.pois.length} 处讲解 · ${first.routes.length} 条路线</small>
+        </div>
+        <div class="spt-stub"><span>POI</span><b>${String(first.pois.length).padStart(2, '0')}</b><span>STOPS</span></div>
+      </figure>
+      <div class="sp-stats">
+        <div><b>${SITES.reduce((n, s) => n + s.pois.length, 0)}</b><span>讲解</span></div>
+        <div><b>${SITES.reduce((n, s) => n + s.routes.length, 0)}</b><span>路线</span></div>
+        <div><b>${S.flows.length}</b><span>出行</span></div>
+      </div>
+      <div class="sp-actions">
+        <button class="sp-go" data-act="splashGo">进入巷陌 ›</button>
+        <label class="sp-pref"><input type="checkbox" id="splashPref" data-act="splashPref" ${showPref ? 'checked' : ''}> 每次打开先显示欢迎页</label>
+      </div>
+      <p class="sp-cd"><span id="splashCd">3</span> 秒后自动进入 · 点击任意处跳过</p>
+    </div>`;
+  document.body.appendChild(el);
+  document.body.classList.add('splash-lock');
+  requestAnimationFrame(() => el.classList.add('in'));
+  el.addEventListener('click', ev => {
+    if (ev.target.closest('.sp-pref')) return;
+    dismissSplash();
+  });
+  let n = 3;
+  clearInterval(splashCdTimer);
+  splashCdTimer = setInterval(() => {
+    n -= 1;
+    const cd = document.getElementById('splashCd');
+    if (cd) cd.textContent = String(Math.max(n, 1));
+    if (n <= 0) dismissSplash();
+  }, 1000);
+  return true;
+}
+function dismissSplash() {
+  clearInterval(splashCdTimer); splashCdTimer = null;
+  const el = document.getElementById('splash');
+  document.body.classList.remove('splash-lock');
+  if (!el) return;
+  el.classList.add('out');
+  setTimeout(() => el.remove(), 420);
+}
 
 /* ===== 启动 ===== */
 load();
@@ -874,3 +946,4 @@ if (!S.flows.length) {
 } else {
   updateSide();
 }
+showSplash();
