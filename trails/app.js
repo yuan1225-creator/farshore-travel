@@ -183,10 +183,10 @@ const RECOG_POOL = [
 
 /* ---------- 状态 ---------- */
 const LS = {
-  flows: 'xm3.flows', favs: 'xm3.favs', logged: 'xm3.logged', site: 'xm3.site', nick: 'xm3.nick', splash: 'xm3.splash', splashVer: 'xm3.splashVer'
+  flows: 'xm3.flows', favs: 'xm3.favs', logged: 'xm3.logged', site: 'xm3.site', nick: 'xm3.nick', splash: 'xm3.splash', splashVer: 'xm3.splashVer', season: 'xm3.season', weather: 'xm3.weather'
 };
 const S = {
-  site: 0, view: 'map', poiId: null, routeId: null, sharePoi: null,
+  site: 0, view: 'map', poiId: null, routeId: null, sharePoi: null, season: '', weather: '',
   search: '', cat: '全部', flowFilter: '全部',
   favs: [], flows: [], logged: false, nick: '游客',
   qaMsgs: [{ role: 'bot', text: '你好，我是巷陌导览。可以问我：宽窄巷子为什么叫宽窄？磁器口怎么玩？三坊七巷的马鞍墙是什么？', src: null }],
@@ -201,6 +201,17 @@ const site = () => SITES[S.site];
 const poi = id => site().pois.find(p => p.id === id);
 const route = id => site().routes.find(r => r.id === id);
 const CATS = ['全部', '建筑', '市井', '名人', '食味', '历史', '观景'];
+const SEASONS = [['spring', '春'], ['summer', '夏'], ['autumn', '秋'], ['winter', '冬']];
+const WEATHERS = [['sunny', '晴'], ['rain', '雨'], ['snow', '雪'], ['fog', '雾']];
+function seasonOfMonth() {
+  const m = new Date().getMonth() + 1;
+  if (m >= 3 && m <= 5) return 'spring';
+  if (m >= 6 && m <= 8) return 'summer';
+  if (m >= 9 && m <= 11) return 'autumn';
+  return 'winter';
+}
+const seasonName = k => (SEASONS.find(s => s[0] === k) || ['', '春'])[1];
+const weatherName = k => (WEATHERS.find(w => w[0] === k) || ['', '晴'])[1];
 const FLOW_CATS = ['全部', '景点', '路线', '出行', '问答', '识别', '系统'];
 const CAT_COLOR = { 建筑: '#a95735', 市井: '#1b4a3b', 名人: '#556b5a', 食味: '#8a5a3f', 历史: '#6f5140', 观景: '#2f5a72', 综合: '#6f5140' };
 
@@ -221,7 +232,12 @@ function load() {
     S.nick = localStorage.getItem(LS.nick) || '游客';
     const st = parseInt(localStorage.getItem(LS.site) || '0', 10);
     S.site = (st >= 0 && st < SITES.length) ? st : 0;
-  } catch (e) {}
+    S.season = localStorage.getItem(LS.season) || seasonOfMonth();
+    S.weather = localStorage.getItem(LS.weather) || 'sunny';
+  } catch (e) {
+    S.season = S.season || seasonOfMonth();
+    S.weather = S.weather || 'sunny';
+  }
 }
 
 /* ---------- 出行记录（核心：过去三十条旅游出行） ---------- */
@@ -353,6 +369,56 @@ function updateSide() {
   set('baPoiNum', st.pois.length); set('baRouteNum', st.routes.length); set('baFlowNum', S.flows.length);
 }
 
+function applySeason() {
+  if (!S.season) S.season = seasonOfMonth();
+  if (!S.weather) S.weather = 'sunny';
+  document.body.dataset.season = S.season;
+  document.body.dataset.weather = S.weather;
+  document.querySelectorAll('.seasonBtn').forEach(b => { b.textContent = seasonName(S.season) + ' · ' + weatherName(S.weather); });
+  try { localStorage.setItem(LS.season, S.season); localStorage.setItem(LS.weather, S.weather); } catch (e) {}
+}
+function seasonLead() {
+  const m = {
+    'spring|sunny': '春光正好，先看街区图，点圆点听讲解。',
+    'spring|rain': '春雨落瓦，先在檐下听一段，再慢慢走。',
+    'spring|fog': '雾还没散，先听一段定位讲解，等街亮起来。',
+    'summer|sunny': '日头正盛，挑有树荫的那条线走。',
+    'summer|rain': '阵雨来得急，先找一处门楼躲一躲，听讲解。',
+    'autumn|sunny': '秋光斜下来，砖色最暖，适合慢走。',
+    'autumn|fog': '秋雾起，先听一段，再沿主巷走。',
+    'winter|snow': '雪后路滑，先听室内院落，再出门。',
+    'winter|sunny': '冬日晴，光落在墙上，正好读砖雕。',
+    'winter|fog': '冬日雾重，认准主巷再走。'
+  };
+  return m[S.season + '|' + S.weather] || '没有导游牌也看得懂——先看街区图，点圆点听讲解。';
+}
+function seasonCopy() {
+  const m = {
+    spring: '春光落在砖缝里。点开即用，边走边听。',
+    summer: '树荫与穿堂风里，把讲解收进手账。',
+    autumn: '秋色最暖的时节，慢慢走，慢慢听。',
+    winter: '冷天里也有话可听，先在檐下听一段。'
+  };
+  return m[S.season] || '点开即用，边走边听。把讲解、路线与出行记录，收进同一本手账。';
+}
+function seasonSheet() {
+  const mask = document.createElement('div');
+  mask.className = 'mask';
+  mask.dataset.act = 'closeSeason';
+  mask.innerHTML = `<div class="modal season-sheet" data-stop="1">
+    <div class="helpHead"><b>天气与季节</b><em>SEASON</em><button style="margin-left:auto" data-act="closeSeason">✕</button></div>
+    <p class="season-note">按当下时令选一个，背景与提示会跟着换。默认按当前月份。</p>
+    <p class="label" style="margin:12px 0 0">季节</p>
+    <div class="season-row">${SEASONS.map(([k, n]) => `<button class="season-pick ${S.season === k ? 'on' : ''}" data-act="setSeason" data-k="${k}">${n}</button>`).join('')}</div>
+    <p class="label" style="margin:10px 0 0">天气</p>
+    <div class="season-row">${WEATHERS.map(([k, n]) => `<button class="season-pick ${S.weather === k ? 'on' : ''}" data-act="setWeather" data-k="${k}">${n}</button>`).join('')}</div>
+    <p class="season-note" style="margin-top:12px">天气只影响光感与一句提示，不影响讲解与路线。</p>
+    <button class="btn wide" data-act="closeSeason" style="margin-top:12px">知道了</button>
+  </div>`;
+  mask.addEventListener('click', e => { if (e.target === mask) mask.remove(); });
+  document.body.appendChild(mask);
+}
+
 /* ===== 首页：地图 ===== */
 function vMap() {
   const st = site();
@@ -362,7 +428,7 @@ function vMap() {
   return `<div class="wrap">
     <p class="kicker">MAP · 街区导览</p>
     <h1>今天逛哪条街</h1>
-    <p class="lead">没有导游牌也看得懂——先看街区图，点圆点听讲解。</p>
+    <p class="lead">${esc(seasonLead())}</p>
 
     <div class="card" style="padding:10px">
       <label class="field" style="margin:0 0 8px;display:flex;align-items:center;gap:8px">
@@ -936,6 +1002,18 @@ document.addEventListener('click', e => {
     case 'sharecard': shareCard(); break;
     case 'locate': record('出行', '模拟定位', '已高亮最近讲解点（示例）', null); toast('已定位到老忠实附近（示例）'.replace('老忠实', site().pois[0].name)); break;
     case 'about': go('about'); break;
+    case 'season': seasonSheet(); break;
+    case 'closeSeason': { const ms = $('.mask'); if (ms) ms.remove(); break; }
+    case 'setSeason': {
+      S.season = el.dataset.k; applySeason();
+      const ms = $('.mask'); if (ms) ms.remove();
+      record('系统', '切换季节：' + seasonName(S.season), '', null); render(); break;
+    }
+    case 'setWeather': {
+      S.weather = el.dataset.k; applySeason();
+      const ms = $('.mask'); if (ms) ms.remove();
+      record('系统', '切换天气：' + weatherName(S.weather), '', null); render(); break;
+    }
     case 'splashGo': dismissSplash(); break;
     case 'shareThis': { const p = poi(id); if (p) shareSheet(p); break; }
     case 'closeShare': { const m = $('.mask'); if (m) m.remove(); break; }
@@ -1073,7 +1151,7 @@ function showSplash(force) {
       <div class="sp-head"><span class="sp-seal">巷</span><b>巷陌</b><em>FIELD NOTES</em></div>
       <p class="sp-kicker">全国人文街区 · GUIDE</p>
       <h1 class="sp-title">没有讲解<br>没有导游的<br><em>街，我们来讲。</em></h1>
-      <p class="sp-copy">点开即用，边走边听。把讲解、路线与出行记录，收进同一本手账。</p>
+      <p class="sp-copy">${esc(seasonCopy())}</p>
       <figure class="sp-ticket">
         <div class="spt-main">
           <div class="spt-head"><span>NOW / 当前</span><span>NO. ${first.no}</span></div>
@@ -1122,6 +1200,7 @@ function dismissSplash() {
 
 /* ===== 启动 ===== */
 load();
+applySeason();
 window.addEventListener('hashchange', onRoute);
 if (!location.hash) location.replace('#/map');
 parseHash();
