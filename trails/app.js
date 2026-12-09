@@ -183,7 +183,7 @@ const RECOG_POOL = [
 
 /* ---------- 状态 ---------- */
 const LS = {
-  flows: 'xm3.flows', favs: 'xm3.favs', logged: 'xm3.logged', site: 'xm3.site', nick: 'xm3.nick', splash: 'xm3.splash'
+  flows: 'xm3.flows', favs: 'xm3.favs', logged: 'xm3.logged', site: 'xm3.site', nick: 'xm3.nick', splash: 'xm3.splash', splashVer: 'xm3.splashVer'
 };
 const S = {
   site: 0, view: 'map', poiId: null, routeId: null, sharePoi: null,
@@ -1058,7 +1058,9 @@ document.addEventListener('touchend', () => { mapPinch = null; });
 /* ===== 欢迎界面：3 秒自动进入 / 任意处点击跳过 / 用户可关闭 ===== */
 let splashCdTimer = null;
 function showSplash(force) {
-  if (!force && localStorage.getItem(LS.splash) === '0') return false;
+  const seenVer = localStorage.getItem(LS.splashVer);
+  if (!force && localStorage.getItem(LS.splash) === '0' && seenVer === '2') return false;
+  try { localStorage.setItem(LS.splashVer, '2'); } catch (e) {}
   const old = document.getElementById('splash');
   if (old) old.remove();
   const first = SITES[0];
@@ -1082,8 +1084,8 @@ function showSplash(force) {
         <div class="spt-stub"><span>POI</span><b>${String(first.pois.length).padStart(2, '0')}</b><span>STOPS</span></div>
       </figure>
       <div class="sp-stats">
-        <div><b>${SITES.reduce((n, s) => n + s.pois.length, 0)}</b><span>讲解</span></div>
-        <div><b>${SITES.reduce((n, s) => n + s.routes.length, 0)}</b><span>路线</span></div>
+        <div><b>${first.pois.length}</b><span>讲解</span></div>
+        <div><b>${first.routes.length}</b><span>路线</span></div>
         <div><b>${S.flows.length}</b><span>出行</span></div>
       </div>
       <div class="sp-actions">
