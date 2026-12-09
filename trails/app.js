@@ -186,7 +186,7 @@ const LS = {
   flows: 'xm3.flows', favs: 'xm3.favs', logged: 'xm3.logged', site: 'xm3.site', nick: 'xm3.nick', splash: 'xm3.splash'
 };
 const S = {
-  site: 0, view: 'map', poiId: null, routeId: null,
+  site: 0, view: 'map', poiId: null, routeId: null, sharePoi: null,
   search: '', cat: '全部', flowFilter: '全部',
   favs: [], flows: [], logged: false, nick: '游客',
   qaMsgs: [{ role: 'bot', text: '你好，我是巷陌导览。可以问我：宽窄巷子为什么叫宽窄？磁器口怎么玩？三坊七巷的马鞍墙是什么？', src: null }],
@@ -302,6 +302,14 @@ function parseHash() {
   const h = (location.hash || '#/map').replace(/^#\/?/, '');
   const parts = h.split('/');
   S.view = parts[0] || 'map';
+  if (S.view === 'share') {
+    const idx = SITES.findIndex(s => s.slug === parts[1]);
+    if (idx >= 0) S.site = idx;
+    S.sharePoi = parts[2] || null;
+    S.poiId = S.sharePoi; S.routeId = null;
+    return;
+  }
+  S.sharePoi = null;
   S.poiId = parts[1] || null;
   S.routeId = parts[1] || null;
   if (!['map', 'poi', 'routes', 'route', 'mine', 'qa', 'recognize', 'about'].includes(S.view)) S.view = 'map';
@@ -315,16 +323,16 @@ function render() {
   const sel = $('#siteSel');
   if (sel) sel.innerHTML = SITES.map((s, i) => `<option value="${i}" ${i === S.site ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
   const nav = $('#nav');
-  if (nav) nav.innerHTML = NAV.map(([v, n]) => `<button data-act="go" data-view="${v}" class="${S.view === v || (v === 'routes' && S.view === 'route') || (v === 'map' && S.view === 'poi') ? 'on' : ''}">${n}</button>`).join('');
+  if (nav) nav.innerHTML = NAV.map(([v, n]) => `<button data-act="go" data-view="${v}" class="${S.view === v || (v === 'routes' && S.view === 'route') || (v === 'map' && (S.view === 'poi' || S.view === 'share')) ? 'on' : ''}">${n}</button>`).join('');
   document.querySelectorAll('.tab').forEach(t => {
     const v = t.dataset.view;
-    const on = v === S.view || (v === 'routes' && S.view === 'route') || (v === 'map' && S.view === 'poi');
+    const on = v === S.view || (v === 'routes' && S.view === 'route') || (v === 'map' && (S.view === 'poi' || S.view === 'share'));
     t.classList.toggle('on', on);
   });
   updateSide();
   const main = $('#main');
   main.innerHTML = ({
-    map: vMap, poi: vPoi, routes: vRoutes, route: vRoute,
+    map: vMap, poi: vPoi, routes: vRoutes, route: vRoute, share: vShare,
     mine: vMine, qa: vQa, recognize: vRecognize, about: vAbout
   }[S.view] || vMap)();
 }
@@ -357,7 +365,20 @@ function vMap() {
       </label>
       <div class="qmap">
         <div class="badge">${st.pois.length} 处讲解 · ${esc(st.tag)}</div>
-        ${mapSVG(st)}
+        <div class="map-zoom">
+          <button data-act="zoomIn" aria-label="放大">＋</button>
+          <button data-act="zoomOut" aria-label="缩小">－</button>
+          <button data-act="zoomReset" aria-label="复位">⟳</button>
+        </div>
+        <div class="mapbox">${mapSVG(st)}</div>
+      </div>
+      <div class="map-legend">
+        <span><i class="lg-route"></i>主巷</span>
+        <span><i class="lg-lane"></i>支巷</span>
+        <span><i class="lg-building"></i>建筑</span>
+        <span><i class="lg-poi"></i>讲解点</span>
+        <span><i class="lg-me"></i>你</span>
+        <em class="lg-hint">滚轮 / 双指缩放 · 拖动平移</em>
       </div>
       <div class="chips" style="margin-top:10px">${CATS.map(c => `<button class="chip ${S.cat === c ? 'on' : ''}" data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>
     </div>
@@ -388,8 +409,9 @@ function vMap() {
 function mapSVG(st) {
   const pois = st.pois.slice(0, 6);
   const positions = [[92,158],[150,206],[330,128],[205,96],[322,160],[118,54]];
-  return `<svg viewBox="0 0 400 240" role="img" aria-label="${esc(st.name)} 街区图">
+  return `<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(st.name)} 街区图">
     <rect width="400" height="240" fill="var(--qb)"/>
+    <g id="mapZoom" transform="translate(0 0) scale(1)">
     <path d="M-10 86 C 90 72 200 100 410 80" fill="none" stroke="var(--qr)" stroke-width="18" stroke-linecap="round"/>
     <path d="M-10 172 C 110 160 240 190 410 166" fill="none" stroke="var(--qr)" stroke-width="15" stroke-linecap="round"/>
     <path d="M150 -10 C 146 80 166 160 150 250" fill="none" stroke="var(--qr)" stroke-width="14"/>
@@ -420,6 +442,7 @@ function mapSVG(st) {
         <text x="${x}" y="${y + 17}" text-anchor="middle" style="font-family:var(--sans);font-size:9.5px;fill:var(--ink);paint-order:stroke;stroke:var(--qb);stroke-width:3px">${esc(p.name)}</text>
       </g>`;
     }).join('')}
+    </g>
   </svg>`;
 }
 
@@ -447,7 +470,9 @@ function vPoi() {
 
     <div class="card">
       <div class="aud">
-        <button class="aud-btn" id="audBtn" data-act="audplay" data-id="${p.id}"></button>
+        <button class="aud-btn" id="audBtn" data-act="audplay" data-id="${p.id}">${playing
+            ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg> 暂停'
+            : '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg> 播放'}</button>
         <div class="aud-track">
           <div class="aud-fill" id="audFill" style="width:${(cur / p.dur * 100).toFixed(1)}%"></div>
         </div>
@@ -471,6 +496,7 @@ function vPoi() {
       <button class="btn ghost" data-act="askPoi" data-id="${p.id}">❓ 问一问</button>
     </div>
     <button class="btn wide" data-act="checkin" data-id="${p.id}">到达了，记一笔</button>
+    <button class="btn ghost wide" data-act="shareThis" data-id="${p.id}" style="margin-top:8px">↗ 把这讲解分享给朋友</button>
 
     <div class="card" style="margin-top:12px"><div class="pnav">
       <button data-act="poi" data-id="${prev.id}">‹ 上一站 · ${esc(prev.name)}</button>
@@ -655,6 +681,43 @@ function vRecognize() {
   </div>`;
 }
 
+/* ===== 分享落地页 /share/:slug/:id ===== */
+function vShare() {
+  const st = site();
+  const p = S.sharePoi ? poi(S.sharePoi) : null;
+  if (!p) {
+    return `<div class="wrap">
+      <p class="kicker">SHARE · 朋友分享</p>
+      <h1>这条链接找不到讲解点</h1>
+      <p class="lead">可能来自另一个街区，或链接不完整。</p>
+      <div class="card"><p class="prose">去地图上手动选一条街吧，六大街区都能听。</p>
+        <button class="btn" data-act="go" data-view="map" style="margin-top:10px">打开街区地图</button></div>
+    </div>`;
+  }
+  return `<div class="wrap">
+    <p class="kicker">SHARE · 朋友分享给你</p>
+    <h1>有人把这条街递给了你</h1>
+    <p class="lead">点开就是这一段讲解，不必再找导游牌。</p>
+    <div class="card share-card">
+      <div class="sc-hero" style="background:linear-gradient(135deg,${p.color},${shade(p.color)})">
+        <span class="sc-cat">${esc(p.cat)}</span>
+        <b>${esc(p.name)}</b>
+        <small>${esc(st.city)} · ${esc(st.name)} · NO. ${st.no}</small>
+      </div>
+      <p class="prose">${esc(p.hook)}</p>
+      <div class="grid g2" style="gap:10px;margin-top:12px">
+        <button class="btn" data-act="shareOpen" data-id="${p.id}">打开并播放这段</button>
+        <button class="btn ghost" data-act="poi" data-id="${p.id}">先看看详情</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:10px">
+      <p class="label">这个街区还有</p>
+      ${st.pois.filter(x => x.id !== p.id).slice(0, 3).map(x => `<div class="row"><span class="no" style="border-color:${x.color};color:${x.color}">${esc(x.cat)}</span><div class="t"><b>${esc(x.name)}</b><small>${esc(x.hook)}</small></div><button class="btn sm ghost" data-act="poi" data-id="${x.id}">进 ›</button></div>`).join('')}
+    </div>
+    <div class="foot"><span>分享来自「巷陌 · 全国人文街区导览」</span><nav><button data-act="go" data-view="map">去地图逛整个街区</button></nav></div>
+  </div>`;
+}
+
 /* ===== 关于 ===== */
 function vAbout() {
   return `<div class="wrap doc">
@@ -668,6 +731,52 @@ function vAbout() {
     <button class="btn ghost wide" data-act="splashAgain" style="margin-top:10px">重新显示欢迎页</button>
     <div class="foot"><span>巷陌 · 全国人文街区导览 · 演示版</span><nav><button data-act="go" data-view="map">回到地图</button></nav></div>
   </div>`;
+}
+
+/* ===== 分享：链接 + 二维码弹层 ===== */
+function shareLink(p) {
+  const base = (location.origin && location.origin !== 'null')
+    ? location.origin + location.pathname
+    : 'file://' + location.pathname;
+  return base + '#/share/' + site().slug + '/' + p.id;
+}
+function qrDataURL(text) {
+  try {
+    const qr = qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+    return qr.createDataURL(6, 2);
+  } catch (e) { return ''; }
+}
+function shareSheet(p) {
+  const link = shareLink(p);
+  const qrUrl = qrDataURL(link);
+  const mask = document.createElement('div');
+  mask.className = 'mask';
+  mask.dataset.act = 'closeShare';
+  mask.innerHTML = `<div class="modal share-sheet" data-stop="1">
+    <div class="helpHead"><b>把这段讲解分享出去</b><em>SHARE</em><button style="margin-left:auto" data-act="closeShare">✕</button></div>
+    <p class="muted" style="margin:6px 0 10px">朋友扫码或点链接，会直达成品里的「${esc(p.name)}」，点一下就能听。离线打开时链接是本地路径；部署到线上后即为公网链接。</p>
+    ${qrUrl ? `<div class="share-qr"><img alt="分享二维码" src="${qrUrl}"></div>` : ''}
+    <label class="field"><span>分享链接</span><input id="shareLink" readonly value="${esc(link)}"></label>
+    <div class="grid g2" style="gap:8px;margin-top:10px">
+      <button class="btn" data-act="copyShare" data-id="${p.id}">复制链接</button>
+      <button class="btn ghost" data-act="sysShare" data-id="${p.id}">用系统分享</button>
+    </div>
+  </div>`;
+  mask.addEventListener('click', e => { if (e.target === mask) mask.remove(); });
+  document.body.appendChild(mask);
+  record('出行', '分享「' + p.name + '」讲解', '生成分享链接与二维码', { type: 'poi', id: p.id });
+}
+function copyShare() {
+  const input = document.getElementById('shareLink');
+  const text = input ? input.value : location.href;
+  const done = () => toast('链接已复制，发给朋友即可直达这段讲解');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => { if (input) { input.select(); document.execCommand('copy'); done(); } });
+  } else if (input) {
+    input.select(); document.execCommand('copy'); done();
+  }
 }
 
 /* ===== 登录弹层（演示） ===== */
@@ -766,6 +875,7 @@ function ask(q) {
 
 /* ===== 事件委托 ===== */
 document.addEventListener('click', e => {
+  if (MZ.moved && Date.now() - MZ.moved < 250) { MZ.moved = 0; return; }
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const act = el.dataset.act, id = el.dataset.id, view = el.dataset.view;
@@ -821,6 +931,28 @@ document.addEventListener('click', e => {
     case 'locate': record('出行', '模拟定位', '已高亮最近讲解点（示例）', null); toast('已定位到老忠实附近（示例）'.replace('老忠实', site().pois[0].name)); break;
     case 'about': go('about'); break;
     case 'splashGo': dismissSplash(); break;
+    case 'shareThis': { const p = poi(id); if (p) shareSheet(p); break; }
+    case 'closeShare': { const m = $('.mask'); if (m) m.remove(); break; }
+    case 'copyShare': copyShare(); break;
+    case 'sysShare': {
+      const el = document.getElementById('shareLink');
+      const url = el ? el.value : location.href;
+      if (navigator.share) navigator.share({ title: '巷陌 · 一段街区讲解', url }).catch(() => {});
+      else copyShare();
+      break;
+    }
+    case 'zoomIn': MZ.s = Math.min(3.2, MZ.s * 1.25); applyMapZoom(); break;
+    case 'zoomOut': MZ.s = Math.max(1, MZ.s / 1.25); applyMapZoom(); break;
+    case 'zoomReset': MZ.s = 1; MZ.tx = 0; MZ.ty = 0; applyMapZoom(); break;
+    case 'shareOpen': {
+      location.hash = '#/poi/' + id;
+      setTimeout(() => {
+        audioPlay(id); syncAudioBtn();
+        const s = $('#subtitle'); if (s) s.textContent = '正在播放：' + ((poi(id) || {}).hook || '');
+        toast('已切到这段讲解并开始播放');
+      }, 160);
+      break;
+    }
     case 'splashAgain':
       try { localStorage.setItem(LS.splash, '1'); } catch (e) {}
       showSplash(true); break;
@@ -871,6 +1003,48 @@ document.addEventListener('change', e => {
     toast(el.checked ? '以后打开会先显示欢迎页' : '已关闭欢迎页，下次直接进入');
   }
 });
+
+/* ===== 地图缩放 / 平移（离线 SVG，无需在线地图 API） ===== */
+const MZ = { s: 1, tx: 0, ty: 0, moved: 0 };
+function applyMapZoom() {
+  const g = document.getElementById('mapZoom');
+  if (!g) return;
+  g.setAttribute('transform', `translate(${MZ.tx} ${MZ.ty}) scale(${MZ.s})`);
+}
+const touchDist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+let mapDrag = null, mapPinch = null;
+document.addEventListener('mousedown', e => {
+  const q = e.target.closest('.qmap'); if (!q) return;
+  mapDrag = { x: e.clientX, y: e.clientY, tx: MZ.tx, ty: MZ.ty, moved: false };
+});
+document.addEventListener('mousemove', e => {
+  if (!mapDrag) return;
+  const dx = e.clientX - mapDrag.x, dy = e.clientY - mapDrag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 5) mapDrag.moved = true;
+  if (!mapDrag.moved) return;
+  MZ.tx = mapDrag.tx + dx; MZ.ty = mapDrag.ty + dy; applyMapZoom();
+});
+document.addEventListener('mouseup', () => {
+  if (mapDrag && mapDrag.moved) MZ.moved = Date.now();
+  mapDrag = null;
+});
+document.addEventListener('wheel', e => {
+  const q = e.target.closest('.qmap'); if (!q) return;
+  e.preventDefault();
+  MZ.s = Math.min(3.2, Math.max(1, MZ.s + (e.deltaY < 0 ? 0.2 : -0.2)));
+  applyMapZoom();
+}, { passive: false });
+document.addEventListener('touchstart', e => {
+  if (e.touches.length === 2 && e.target.closest('.qmap')) mapPinch = { d: touchDist(e.touches), s: MZ.s };
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (mapPinch && e.touches.length === 2) {
+    const d = touchDist(e.touches);
+    MZ.s = Math.min(3.2, Math.max(1, mapPinch.s * (d / mapPinch.d)));
+    applyMapZoom();
+  }
+}, { passive: true });
+document.addEventListener('touchend', () => { mapPinch = null; });
 
 /* ===== 欢迎界面：3 秒自动进入 / 任意处点击跳过 / 用户可关闭 ===== */
 let splashCdTimer = null;
