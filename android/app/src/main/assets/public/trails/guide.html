@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>巷陌 · 全国人文街区导览</title>
+<link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" fill="%23a95735"/><text x="50" y="66" font-size="54" text-anchor="middle" fill="%23fff" font-family="serif" font-weight="bold">巷</text></svg>' />
+<meta name="theme-color" content="#F3EFE5" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<div class="geofab" id="geoFab">
+  <button class="geo-pill" data-act="locate" id="geoPill" title="定位我的位置">
+    <span class="geo-dot" id="geoDot"></span>
+    <span class="geo-label" id="geoLabel">点击定位我的位置</span>
+  </button>
+  <button class="geo-go" data-act="geoSearchOpen" title="搜索目的地" aria-label="搜索目的地">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4"/></svg>
+  </button>
+  <div class="geo-panel" id="geoPanel" hidden>
+    <div class="geo-panel-head"><b id="geoPanelTitle">离你最近的景点</b><button data-act="geoClose" aria-label="关闭">✕</button></div>
+    <input class="geo-input" id="geoInput" data-act="geoInput" placeholder="想去哪？输入景点或城市" autocomplete="off">
+    <div class="geo-list" id="geoList"></div>
+  </div>
+</div>
+<div class="wx" aria-hidden="true"><canvas id="wx"></canvas></div>
+<div class="app">
+  <div class="shell">
+  <header class="top">
+    <span class="seal" aria-hidden="true">巷</span>
+    <span class="brand">巷陌</span>
+    <label class="site" aria-label="切换街区">
+      <select id="siteSel" data-act="site"></select>
+    </label>
+    <span class="sp"></span>
+    <nav class="nav" id="nav"></nav>
+    <button class="helpBtn seasonBtn" data-act="season">春 · 晴</button>
+    <button class="helpBtn" data-act="about">帮助</button>
+    <a class="helpBtn" href="../index.html" title="登录 / 账户">登录</a>
+    <a class="helpBtn" href="../profile.html" title="个人主页">个人</a>
+    <button class="tool" data-act="theme" aria-label="切换主题" title="主题">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 14.5A8 8 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+    </button>
+  </header>
+  <main class="main" id="main"></main>
+  <nav class="tabbar" id="tabbar">
+    <button class="tab" data-act="go" data-view="map"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>地图</button>
+    <button class="tab" data-act="go" data-view="routes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M8 6h6a4 4 0 0 1 0 8H10a4 4 0 0 0 0 8h6"/></svg>路线</button>
+    <button class="tab" data-act="go" data-view="sport"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="7" r="2.4"/><path d="M5 18a7 7 0 0 1 14 0"/><path d="M8 14l2-2 2 2 2-2 2 2"/></svg>运动</button>
+    <button class="tab" data-act="go" data-view="mine"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>我的</button>
+  </nav>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="./qrcode.min.js"></script>
+<script src="./ai-config.js"></script>
+<script src="./tts.js"></script>
+<script src="./api.js"></script>
+<script src="./app.js?v=20261210e"></script>
+</body>
+</html>
