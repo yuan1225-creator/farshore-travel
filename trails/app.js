@@ -1257,6 +1257,7 @@ const S = {
   favs: [], flows: [], logged: false, nick: '游客',
   qaMsgs: [{ role: 'bot', text: '你好，我是巷陌导览。可以问我：宽窄巷子为什么叫宽窄？磁器口怎么玩？三坊七巷的马鞍墙是什么？', src: null }],
   recog: null,
+  geo: null,
   audio: { on: false, cur: 0, rate: 1, timer: null, poiId: null }
 };
 
@@ -1456,6 +1457,7 @@ function geoLocate() {
   toast('正在定位，找最近的街区…');
   navigator.geolocation.getCurrentPosition(pos => {
     const la = pos.coords.latitude, lo = pos.coords.longitude;
+    S.geo = { la, lo };
     let best = { i: S.site, km: Infinity };
     SITES.forEach((s, i) => {
       const d = haversine(la, lo, s.coords[1], s.coords[0]);
@@ -1470,6 +1472,33 @@ function geoLocate() {
   }, () => {
     toast('没有拿到定位（可能未开启权限），可在顶部手动选街区');
   }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
+}
+function navUrl(lng, lat, name) {
+  const label = encodeURIComponent(name || '目的地');
+  return 'https://uri.amap.com/navigation?to=' + lng + ',' + lat + ',' + label + '&mode=walk&callnative=1&coordinate=gaode&src=farshore';
+}
+function openNav(lng, lat, name) {
+  record('出行', '导航到 ' + (name || '目的地'), '调起地图步行导航', null);
+  window.open(navUrl(lng, lat, name), '_blank', 'noopener');
+  toast('已打开地图导航：' + (name || '目的地'));
+}
+function navPoi(id) {
+  const p = poi(id);
+  const st = site();
+  if (!p || !st) return;
+  openNav(st.coords[0], st.coords[1], st.name + ' · ' + p.name);
+}
+function navSite() {
+  const st = site();
+  if (!st) return;
+  openNav(st.coords[0], st.coords[1], st.name);
+}
+function distanceToSite() {
+  const st = site();
+  if (!S.geo || !st) return '';
+  const km = haversine(S.geo.la, S.geo.lo, st.coords[1], st.coords[0]);
+  if (km < 1) return '距你约 ' + Math.round(km * 1000) + ' 米';
+  return '距你约 ' + km.toFixed(km < 10 ? 1 : 0) + ' 公里';
 }
 function seasonLead() {
   const m = {
@@ -1552,13 +1581,17 @@ function vMap() {
     <div class="card">
       <div style="display:flex;align-items:baseline;justify-content:space-between">
         <p class="label" style="margin:0">附近讲解点 · ${list.length}</p>
-        <button class="btn sm ghost" data-act="locate">📍 定位并切换街区</button>
+        <span style="display:flex;gap:6px">
+          <button class="btn sm ghost" data-act="locate">📍 定位</button>
+          <button class="btn sm ghost" data-act="navSite">🧭 导航到本街区</button>
+        </span>
       </div>
       ${list.length ? list.map(p => `
         <div class="row">
           <span class="no" style="border-color:${p.color};color:${p.color}">${esc(p.cat)}</span>
           <div class="t"><b>${esc(p.name)}</b><small>${esc(p.hook)}</small></div>
           <span class="muted mono">${p.dist}m</span>
+          <button class="btn sm ghost" data-act="navPoi" data-id="${p.id}">🧭 导航</button>
           <button class="btn sm" data-act="poi" data-id="${p.id}">进 ›</button>
         </div>`).join('') : `<div class="empty">没有匹配的讲解点，换个关键词试试。</div>`}
     </div>
@@ -1661,7 +1694,10 @@ function vPoi() {
       <button class="btn ghost" data-act="go" data-view="recognize">📷 拍照识别</button>
       <button class="btn ghost" data-act="askPoi" data-id="${p.id}">❓ 问一问</button>
     </div>
-    <button class="btn wide" data-act="checkin" data-id="${p.id}">到达了，记一笔</button>
+    <p class="muted" style="margin:0 0 10px">${distanceToSite() ? '📍 ' + distanceToSite() + ' · ' + esc(st.city) + esc(st.name) : '📍 点下方定位后可显示与你的距离'}</p>
+    <button class="btn wide" data-act="navPoi" data-id="${p.id}">🧭 导航到这里（步行）</button>
+    <button class="btn ghost wide" data-act="locate" style="margin-top:8px">📡 定位并显示距离</button>
+    <button class="btn wide" data-act="checkin" data-id="${p.id}" style="margin-top:8px">到达了，记一笔</button>
     <button class="btn ghost wide" data-act="shareThis" data-id="${p.id}" style="margin-top:8px">↗ 把这讲解分享给朋友</button>
 
     <div class="card" style="margin-top:12px"><div class="pnav">
@@ -2095,6 +2131,8 @@ document.addEventListener('click', e => {
     case 'logout': S.logged = false; S.nick = '游客'; save(); record('系统', '退出登录', '', null); render(); toast('已退出'); break;
     case 'sharecard': shareCard(); break;
     case 'locate': geoLocate(); break;
+    case 'navSite': navSite(); break;
+    case 'navPoi': navPoi(id); break;
     case 'about': go('about'); break;
     case 'season': seasonSheet(); break;
     case 'closeSeason': { const ms = $('.mask'); if (ms) ms.remove(); break; }
