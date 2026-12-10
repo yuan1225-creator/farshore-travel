@@ -1664,7 +1664,16 @@ function fmtWhen(t) {
   return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hm;
 }
 
-/* ---------- 音频（演示播放器） ---------- */
+/* ---------- 音频（AI 合成语音） ---------- */
+function speechSupported() {
+  return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+}
+function speechText(p) {
+  return p.name + '，' + p.hook + p.why + '值得留意的是：' + p.look;
+}
+function stopSpeech() {
+  if (speechSupported()) window.speechSynthesis.cancel();
+}
 function audioPlay(id) {
   const p = poi(id);
   if (!p) return;
@@ -1672,21 +1681,48 @@ function audioPlay(id) {
   if (S.audio.poiId !== id) { S.audio.cur = 0; S.audio.poiId = id; }
   S.audio.on = true;
   clearInterval(S.audio.timer);
-  S.audio.timer = setInterval(() => {
-    S.audio.cur += S.audio.rate;
-    if (S.audio.cur >= p.dur) {
-      S.audio.cur = p.dur; audioPause();
-      record('景点', '听完「' + p.name + '」讲解', '音频完播（演示）', { type: 'poi', id: p.id });
-    }
-    const fill = $('#audFill'), ct = $('#audCur');
-    if (fill) fill.style.width = (S.audio.cur / p.dur * 100).toFixed(1) + '%';
-    if (ct) ct.textContent = mmss(S.audio.cur);
-  }, 1000);
+  if (speechSupported()) {
+    stopSpeech();
+    const text = speechText(p);
+    const rate = S.audio.rate || 1;
+    const est = Math.max(10, Math.round(text.length / 3.6 / rate));
+    S.audio.durEst = est;
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'zh-CN';
+    utter.rate = rate;
+    utter.onend = function () {
+      if (S.audio.on && S.audio.poiId === id) {
+        S.audio.cur = est;
+        audioPause();
+        record('景点', '听完「' + p.name + '」AI 讲解', 'AI 合成语音', { type: 'poi', id: p.id });
+      }
+    };
+    S.audio.utter = utter;
+    window.speechSynthesis.speak(utter);
+    S.audio.timer = setInterval(function () {
+      S.audio.cur = Math.min(est, S.audio.cur + 0.5);
+      const fill = $('#audFill'), ct = $('#audCur');
+      if (fill) fill.style.width = (S.audio.cur / est * 100).toFixed(1) + '%';
+      if (ct) ct.textContent = mmss(S.audio.cur);
+    }, 500);
+  } else {
+    S.audio.timer = setInterval(function () {
+      S.audio.cur += S.audio.rate;
+      if (S.audio.cur >= p.dur) {
+        S.audio.cur = p.dur; audioPause();
+        record('景点', '听完「' + p.name + '」讲解', '音频完播（演示）', { type: 'poi', id: p.id });
+      }
+      const fill = $('#audFill'), ct = $('#audCur');
+      if (fill) fill.style.width = (S.audio.cur / p.dur * 100).toFixed(1) + '%';
+      if (ct) ct.textContent = mmss(S.audio.cur);
+    }, 1000);
+  }
   syncAudioBtn();
-  record('景点', '播放「' + p.name + '」讲解', '时长 ' + mmss(p.dur) + ' · ' + p.cat, { type: 'poi', id: p.id });
+  record('景点', '播放「' + p.name + '」讲解', (speechSupported() ? 'AI 合成语音' : '模拟') + ' · ' + p.cat, { type: 'poi', id: p.id });
 }
 function audioPause() {
   S.audio.on = false;
+  stopSpeech();
   clearInterval(S.audio.timer); S.audio.timer = null;
   syncAudioBtn();
 }
@@ -1703,7 +1739,26 @@ function audioRate() {
   const i = seq.indexOf(S.audio.rate);
   S.audio.rate = seq[(i + 1) % seq.length];
   const b = $('#audRate'); if (b) b.textContent = S.audio.rate + 'x';
+  if (S.audio.on && S.audio.poiId) {
+    const cur = S.audio.poiId;
+    S.audio.on = false;
+    audioPlay(cur);
+    return;
+  }
   syncAudioBtn();
+}
+function speakSite() {
+  const st = site();
+  if (!speechSupported()) { toast('当前浏览器不支持语音合成，请用 Chrome / Safari'); return; }
+  window.speechSynthesis.cancel();
+  const text = st.city + st.name + '，位于' + st.area + '。这里有 ' + st.pois.length + ' 个讲解点：'
+    + st.pois.map(p => p.name).join('、') + '。点开任意讲解点，即可收听 AI 合成讲解。';
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = 'zh-CN';
+  utter.rate = 1;
+  window.speechSynthesis.speak(utter);
+  record('景点', '收听「' + st.name + '」街区介绍', 'AI 合成语音', null);
+  toast('正在用 AI 合成语音介绍「' + st.name + '」');
 }
 function syncAudioBtn() {
   const b = $('#audBtn');
@@ -2019,6 +2074,7 @@ function vMap() {
         <p class="label" style="margin:0">附近讲解点 · ${list.length}</p>
         <span style="display:flex;gap:6px">
           <button class="btn sm ghost" data-act="locate">📍 定位</button>
+          <button class="btn sm ghost" data-act="speakSite">🔊 听介绍</button>
           <button class="btn sm ghost" data-act="navSite">🧭 导航到本街区</button>
         </span>
       </div>
@@ -2581,6 +2637,7 @@ document.addEventListener('click', e => {
       save(); render(); break;
     }
     case 'audplay': audioPlay(id); syncAudioBtn(); const sub = $('#subtitle'); if (sub) sub.textContent = S.audio.on ? '正在播放：' + (poi(id) || {}).hook : '已暂停。'; break;
+    case 'speakSite': speakSite(); break;
     case 'audseek': audioSeek(parseInt(el.dataset.d, 10)); break;
     case 'audrate': audioRate(); break;
     case 'checkin': {
