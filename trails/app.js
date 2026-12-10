@@ -1594,6 +1594,7 @@ const S = {
   qaMsgs: [{ role: 'bot', text: '你好，我是巷陌导览。可以问我：宽窄巷子为什么叫宽窄？磁器口怎么玩？三坊七巷的马鞍墙是什么？', src: null }],
   recog: null,
   geo: null,
+  geoQuery: '',
   audio: { on: false, cur: 0, rate: 1, timer: null, poiId: null }
 };
 
@@ -1802,11 +1803,14 @@ function geoLocate() {
     S.site = best.i; save(); applySeason();
     if (S.view !== 'map' && S.view !== 'poi') S.view = 'map';
     parseHash(); render();
-    const km = best.km < 10 ? best.km.toFixed(1) : Math.round(best.km);
-    record('出行', '定位到 ' + site().name, '约 ' + km + ' 公里', null);
-    toast((best.km < 2 ? '你就在 ' + site().name + '，' : '最近的街区是 ' + site().name + '（约 ' + km + ' 公里），') + '背景与讲解已切换');
+    updateGeoBadge(); renderGeoList();
+    const near = nearestSites(3);
+    const names = near.map(o => o.s.name + ' ' + fmtKm(o.km)).join('、');
+    record('出行', '定位到 ' + site().name, '约 ' + fmtKm(best.km), null);
+    toast((best.km < 2 ? '你就在 ' + site().name : '最近的街区是 ' + site().name + '（' + fmtKm(best.km) + '）') + '。附近还有：' + names);
   }, () => {
-    toast('没有拿到定位（可能未开启权限），可在顶部手动选街区');
+    updateGeoBadge();
+    toast('没有拿到定位（可能未开启权限），可点左上角重试或手动选街区');
   }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
 }
 function navUrl(lng, lat, name) {
@@ -1835,6 +1839,102 @@ function distanceToSite() {
   const km = haversine(S.geo.la, S.geo.lo, st.coords[1], st.coords[0]);
   if (km < 1) return '距你约 ' + Math.round(km * 1000) + ' 米';
   return '距你约 ' + km.toFixed(km < 10 ? 1 : 0) + ' 公里';
+}
+function fmtKm(km) {
+  if (km < 1) return Math.round(km * 1000) + ' 米';
+  return (km < 10 ? km.toFixed(1) : Math.round(km)) + ' 公里';
+}
+function nearestSites(limit) {
+  if (!S.geo) return [];
+  return SITES.map((s, i) => ({ i, s, km: haversine(S.geo.la, S.geo.lo, s.coords[1], s.coords[0]) }))
+    .sort((a, b) => a.km - b.km)
+    .slice(0, limit || 5);
+}
+function matchSites(q) {
+  const kw = (q || '').trim();
+  if (!kw) return nearestSites(6);
+  return SITES.map((s, i) => ({
+    i, s,
+    km: S.geo ? haversine(S.geo.la, S.geo.lo, s.coords[1], s.coords[0]) : null,
+  }))
+    .filter(o => (o.s.name + o.s.city + o.s.area + o.s.tag + o.s.route.join('')).includes(kw))
+    .sort((a, b) => (a.km == null ? 1e9 : a.km) - (b.km == null ? 1e9 : b.km))
+    .slice(0, 8);
+}
+function updateGeoBadge() {
+  const label = $('#geoLabel');
+  const dot = $('#geoDot');
+  if (!label) return;
+  if (S.geo) {
+    const n = nearestSites(1)[0];
+    label.textContent = n ? ('我在这里 · 最近 ' + n.s.name + ' ' + fmtKm(n.km)) : '已定位';
+    if (dot) dot.classList.add('on');
+  } else {
+    label.textContent = '点击定位我的位置';
+    if (dot) dot.classList.remove('on');
+  }
+}
+function renderGeoList() {
+  const list = $('#geoList');
+  if (!list) return;
+  const title = $('#geoPanelTitle');
+  const searching = Boolean((S.geoQuery || '').trim());
+  if (title) title.textContent = searching ? '搜索结果' : (S.geo ? '离你最近的景点' : '热门景点');
+  const items = matchSites(S.geoQuery || '');
+  if (!items.length) {
+    list.innerHTML = '<div class="geo-empty">没有找到相关景点，换个关键词试试。</div>';
+    return;
+  }
+  list.innerHTML = items.map(o => (
+    '<div class="geo-item">' +
+      '<div class="geo-item-info"><b>' + esc(o.s.name) + '</b>' +
+        '<span>' + esc(o.s.city) + ' · ' + esc(o.s.area) + (o.km != null ? ' · ' + fmtKm(o.km) : '') + '</span></div>' +
+      '<button class="geo-btn" data-act="geoSel" data-id="' + o.i + '">查看</button>' +
+      '<button class="geo-btn go" data-act="geoNav" data-id="' + o.i + '">GO</button>' +
+    '</div>'
+  )).join('');
+}
+function openGeoPanel(focusInput) {
+  const panel = $('#geoPanel');
+  if (!panel) return;
+  panel.hidden = false;
+  renderGeoList();
+  if (focusInput) {
+    const input = $('#geoInput');
+    if (input) { input.value = S.geoQuery || ''; input.focus({ preventScroll: true }); }
+  }
+}
+function closeGeoPanel() {
+  const panel = $('#geoPanel');
+  if (panel) panel.hidden = true;
+}
+function selectGeo(i) {
+  if (!SITES[i]) return;
+  S.site = i; save(); applySeason();
+  S.view = 'map';
+  parseHash(); render();
+  closeGeoPanel();
+  toast('已切换到「' + site().name + '」');
+}
+function geoNav(i) {
+  const s = SITES[i];
+  if (!s) return;
+  openNav(s.coords[0], s.coords[1], s.name);
+}
+function autoLocate() {
+  updateGeoBadge();
+  if (S.geo || !navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(pos => {
+    S.geo = { la: pos.coords.latitude, lo: pos.coords.longitude };
+    const near = nearestSites(1)[0];
+    if (near) {
+      S.site = near.i; save(); applySeason();
+      parseHash(); render();
+      toast('已定位到你附近，最近是「' + near.s.name + '」（' + fmtKm(near.km) + '），点左上角放大镜可搜索目的地');
+    }
+    updateGeoBadge();
+    renderGeoList();
+  }, () => { updateGeoBadge(); }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 });
 }
 function seasonLead() {
   const m = {
@@ -2511,6 +2611,10 @@ document.addEventListener('click', e => {
     case 'locate': geoLocate(); break;
     case 'navSite': navSite(); break;
     case 'navPoi': navPoi(id); break;
+    case 'geoSearchOpen': openGeoPanel(true); break;
+    case 'geoClose': closeGeoPanel(); break;
+    case 'geoSel': selectGeo(parseInt(id, 10)); break;
+    case 'geoNav': geoNav(parseInt(id, 10)); break;
     case 'about': go('about'); break;
     case 'season': seasonSheet(); break;
     case 'closeSeason': { const ms = $('.mask'); if (ms) ms.remove(); break; }
@@ -2557,6 +2661,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   if (el.dataset.act === 'search') { S.search = el.value; renderSearchList(); }
+  if (el.dataset.act === 'geoInput') { S.geoQuery = el.value; renderGeoList(); }
 });
 
 function renderSearchList() {
@@ -2831,3 +2936,4 @@ if (!S.flows.length) {
   updateSide();
 }
 showSplash();
+autoLocate();
