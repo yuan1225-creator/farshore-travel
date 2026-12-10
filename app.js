@@ -370,9 +370,10 @@ const loginForm = $('#login-form');
 const registerForm = $('#register-form');
 
 const IS_GITHUB_PAGES = window.location.hostname === 'yuan1225-creator.github.io';
-const API_BASE = IS_GITHUB_PAGES ? '' : '';
+const API_BASE = '';
 
 const LS_KEY = 'farshore_users';
+let localMode = IS_GITHUB_PAGES;
 
 function lsRead() {
   try {
@@ -387,7 +388,7 @@ function lsWrite(users) {
 }
 
 async function apiPost(endpoint, body) {
-  if (IS_GITHUB_PAGES) {
+  if (localMode) {
     const users = lsRead();
     const { username, password, favorite } = body;
 
@@ -431,9 +432,11 @@ async function apiPost(endpoint, body) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     return await res.json();
   } catch (err) {
-    return { success: false, code: 'NETWORK_ERROR', message: '网络连接失败，请检查网络后重试。' };
+    localMode = true;
+    return apiPost(endpoint, body);
   }
 }
 
