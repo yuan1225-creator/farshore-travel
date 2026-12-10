@@ -1640,6 +1640,8 @@ function load() {
     S.site = (st >= 0 && st < SITES.length) ? st : 0;
     S.season = localStorage.getItem(LS.season) || seasonOfMonth();
     S.weather = localStorage.getItem(LS.weather) || 'sunny';
+    const fsUser = sessionStorage.getItem('farshore_user') || localStorage.getItem('farshore_user');
+    if (fsUser) { S.logged = true; S.nick = fsUser; }
   } catch (e) {
     S.season = S.season || seasonOfMonth();
     S.weather = S.weather || 'sunny';
@@ -2534,8 +2536,8 @@ function vMine() {
     <div class="card user">
       <div class="who">
         <span class="ava" style="background:var(--jade)">${esc((S.nick || '游')[0])}</span>
-        <div class="t"><b>${S.logged ? esc(S.nick) : '未登录 · 本地记录'}</b><small>${S.logged ? '演示账号（不发起真实鉴权）' : '出行记录仅存本机'}</small></div>
-        ${S.logged ? `<button class="btn sm ghost" data-act="logout">退出</button>` : `<button class="btn sm" data-act="login">登录</button>`}
+        <div class="t"><b>${S.logged ? esc(S.nick) : '未登录 · 本地记录'}</b><small>${S.logged ? '已登录 · 账号与登录页同步' : '出行记录仅存本机'}</small></div>
+        ${S.logged ? `<button class="btn sm ghost" data-act="logout">退出</button>` : `<a class="btn sm" href="../index.html">登录</a>`}
       </div>
     </div>
 
@@ -2932,7 +2934,16 @@ document.addEventListener('click', e => {
       record('系统', '登录（演示）', '账号 ' + S.nick, null);
       render(); toast('已登录（演示）'); break;
     }
-    case 'logout': S.logged = false; S.nick = '游客'; save(); record('系统', '退出登录', '', null); render(); toast('已退出'); break;
+    case 'logout': {
+      S.logged = false; S.nick = '游客';
+      try {
+        sessionStorage.removeItem('farshore_user');
+        localStorage.removeItem('farshore_user');
+        localStorage.removeItem('xm3.logged');
+        localStorage.removeItem('xm3.nick');
+      } catch (e) {}
+      save(); record('系统', '退出登录', '', null); render(); toast('已退出'); break;
+    }
     case 'sharecard': shareCard(); break;
     case 'locate': geoLocate(); break;
     case 'navSite': navSite(); break;
