@@ -1843,7 +1843,7 @@ function vQa() {
   return `<div class="wrap">
     <p class="kicker">ASK · 街区问答</p>
     <h1>问一问这条街</h1>
-    <p class="lead">回答附来源词条；未命中会提示「暂未收录」。</p>
+    <p class="lead">由 AI 实时作答；免费服务偶有限流，会自动回退本地词条。可在 ai-config.js 配置自己的模型。</p>
     <div class="card qa-box">
       <div class="qa-list">
         ${S.qaMsgs.map(m => m.role === 'bot'
@@ -2066,13 +2066,55 @@ function qaAnswer(q) {
   }
   return { a: '这个我还没收录，可以换个问法，或点开地图上的讲解点听听。', src: null };
 }
-function ask(q) {
+async function aiAnswer(q) {
+  const st = site();
+  const context = '当前街区：' + st.city + '·' + st.name + '（' + st.area + '）。主要讲解点：' + st.pois.map(p => p.name).join('、') + '。';
+  const system = '你是「巷陌」人文街区导览助手。用简体中文、简洁友好地回答关于街区历史、建筑、人文与游玩的提问，控制在 120 字以内。' + context + '若问题与街区无关，也简短作答。';
+  const cfg = window.AI_CONFIG || {};
+  const useCustom = Boolean(cfg.url && cfg.key);
+  const endpoint = useCustom ? cfg.url : 'https://text.pollinations.ai/openai';
+  const headers = { 'Content-Type': 'application/json' };
+  if (useCustom) headers.Authorization = 'Bearer ' + cfg.key;
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model: cfg.model || 'openai',
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: q },
+        ],
+      }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const text = data && data.choices && data.choices[0] && data.choices[0].message
+      ? data.choices[0].message.content
+      : '';
+    return (text || '').trim() || null;
+  } catch (e) {
+    return null;
+  }
+}
+async function ask(q) {
   q = (q || '').trim(); if (!q) return;
   S.qaMsgs.push({ role: 'user', text: q });
-  const hit = qaAnswer(q);
-  S.qaMsgs.push({ role: 'bot', text: hit.a, src: hit.src });
-  record('问答', '提问：' + q.slice(0, 22), hit.src ? '命中词条' : '暂未收录', hit.src ? { type: 'poi', id: hit.src } : null);
-  render(); setTimeout(() => { const i = $('#qaInput'); if (i) i.focus(); }, 20);
+  const pending = { role: 'bot', text: '正在思考…', src: null };
+  S.qaMsgs.push(pending);
+  render();
+  setTimeout(() => { const i = $('#qaInput'); if (i) i.focus(); }, 20);
+  const ai = await aiAnswer(q);
+  if (ai) {
+    pending.text = ai;
+    record('问答', '提问：' + q.slice(0, 22), 'AI 回答', null);
+  } else {
+    const hit = qaAnswer(q);
+    pending.text = hit.a;
+    pending.src = hit.src;
+    record('问答', '提问：' + q.slice(0, 22), '本地词条', hit.src ? { type: 'poi', id: hit.src } : null);
+  }
+  render();
 }
 
 /* ===== 事件委托 ===== */
