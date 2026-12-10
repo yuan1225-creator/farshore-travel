@@ -2,6 +2,11 @@
   "name": "farshore-travel",
   "version": "1.0.0",
   "description": "FARSHORE 远岸旅行手账账户系统",
+  "homepage": "https://yuan1225-creator.github.io/farshore-travel/",
+  "author": {
+    "name": "yuan1225-creator",
+    "email": "yuan1225-creator@users.noreply.github.com"
+  },
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -12,13 +17,13 @@
     "build-linux": "electron-builder --linux"
   },
   "dependencies": {
+    "cors": "^2.8.5",
     "express": "^4.21.0",
-    "mysql2": "^3.11.0",
-    "cors": "^2.8.5"
+    "mysql2": "^3.11.0"
   },
   "devDependencies": {
-    "electron": "^33.0.0",
-    "electron-builder": "^25.1.0"
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
   },
   "build": {
     "appId": "com.farshore.travel",
@@ -33,6 +38,11 @@
       "styles.css",
       "app.js",
       "device.js",
+      "bg.js",
+      "supabase-config.js",
+      "supabase-client.js",
+      "profile.html",
+      "profile.js",
       "forgot.html",
       "forgot.js",
       "reset.html",
@@ -44,6 +54,14 @@
       "wechat-callback.html",
       "wechat-config.js",
       "wechat.js",
+      "manifest.webmanifest",
+      "service-worker.js",
+      "icon.png",
+      "icon-180.png",
+      "icon-192.png",
+      "icon-512.png",
+      "images/**/*",
+      "trails/**/*",
       "package.json",
       "node_modules/**/*"
     ],
@@ -56,8 +74,10 @@
       "icon": "icon.png"
     },
     "linux": {
-      "target": "AppImage",
-      "icon": "icon.png"
+      "target": ["AppImage"],
+      "icon": "icon.png",
+      "category": "Utility",
+      "maintainer": "yuan1225-creator <yuan1225-creator@users.noreply.github.com>"
     },
     "nsis": {
       "oneClick": false,
