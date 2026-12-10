@@ -1596,7 +1596,8 @@ const S = {
   geo: null,
   geoQuery: '',
   voice: (function () { try { return localStorage.getItem('xm3.voice') || 'zh-CN-XiaoxiaoNeural'; } catch (e) { return 'zh-CN-XiaoxiaoNeural'; } })(),
-  audio: { on: false, cur: 0, rate: 1, timer: null, poiId: null }
+  audio: { on: false, cur: 0, rate: 1, timer: null, poiId: null },
+  sport: { active: false, mode: 'walk', steps: 0, distance: 0, startAt: 0, timer: null, watchId: null, lastPos: null, lastMag: 0, lastStepAt: 0, saved: false }
 };
 
 /* ---------- 工具 ---------- */
@@ -1850,7 +1851,7 @@ function parseHash() {
   S.sharePoi = null;
   S.poiId = parts[1] || null;
   S.routeId = parts[1] || null;
-  if (!['map', 'poi', 'routes', 'route', 'mine', 'qa', 'recognize', 'about'].includes(S.view)) S.view = 'map';
+  if (!['map', 'poi', 'routes', 'route', 'mine', 'qa', 'recognize', 'about', 'sport'].includes(S.view)) S.view = 'map';
   if (S.view === 'poi' && !poi(S.poiId)) S.view = 'map';
   if (S.view === 'route' && !route(S.routeId)) S.view = 'routes';
 }
@@ -1871,9 +1872,10 @@ function render() {
   const main = $('#main');
   main.innerHTML = ({
     map: vMap, poi: vPoi, routes: vRoutes, route: vRoute, share: vShare,
-    mine: vMine, qa: vQa, recognize: vRecognize, about: vAbout
+    mine: vMine, qa: vQa, recognize: vRecognize, about: vAbout, sport: vSport
   }[S.view] || vMap)();
   fitMaps();
+  if (S.view === 'sport') setTimeout(loadSportData, 30);
 }
 
 function fitMaps() {
@@ -2322,6 +2324,203 @@ function vRoute() {
 }
 
 /* ===== 我的：登录 + 过去三十条旅游出行 + 收藏 + 出行卡 ===== */
+function fmtDur(s) {
+  s = Math.max(0, Math.floor(s));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return (h ? String(h).padStart(2, '0') + ':' : '') + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+}
+function sportUser() {
+  try { return sessionStorage.getItem('farshore_user') || localStorage.getItem('farshore_user') || '游客'; } catch (e) { return '游客'; }
+}
+async function sportApi(path, opts) {
+  const base = (window.SUPABASE_URL || '').replace(/\/$/, '');
+  const key = window.SUPABASE_KEY || '';
+  if (!base || !key) return null;
+  try {
+    const res = await fetch(base + '/rest/v1/' + path, {
+      method: (opts && opts.method) || 'GET',
+      headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+      body: opts && opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+    if (!res.ok) return null;
+    const text = await res.text();
+    return text ? JSON.parse(text) : [];
+  } catch (e) {
+    return null;
+  }
+}
+function sportMotion(e) {
+  const a = e.accelerationIncludingGravity;
+  if (!a) return;
+  const mag = Math.sqrt((a.x || 0) * (a.x || 0) + (a.y || 0) * (a.y || 0) + (a.z || 0) * (a.z || 0));
+  const now = Date.now();
+  if (!S.sport.lastMag) { S.sport.lastMag = mag; return; }
+  if (mag > 12 && S.sport.lastMag < 9 && now - S.sport.lastStepAt > 300) {
+    S.sport.steps += 1;
+    S.sport.lastStepAt = now;
+  }
+  S.sport.lastMag = mag;
+}
+function sportOnPos(pos) {
+  const la = pos.coords.latitude, lo = pos.coords.longitude;
+  const last = S.sport.lastPos;
+  if (last) {
+    const d = haversine(last.la, last.lo, la, lo) * 1000;
+    if (d > 3 && d < 200) S.sport.distance += d;
+  }
+  S.sport.lastPos = { la, lo };
+}
+function sportElapsed() {
+  return S.sport.startAt ? Math.floor((Date.now() - S.sport.startAt) / 1000) : 0;
+}
+function sportDist() {
+  const sp = S.sport;
+  return sp.distance || sp.steps * (sp.mode === 'run' ? 1.0 : 0.7);
+}
+function sportTick() {
+  const sp = S.sport;
+  const sec = sportElapsed();
+  const dist = sportDist();
+  const set = function (id, v) { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('spSteps', sp.steps);
+  set('spTime', fmtDur(sec));
+  set('spDist', (dist / 1000).toFixed(2));
+  set('spKcal', Math.round(sp.steps * (sp.mode === 'run' ? 0.06 : 0.04)));
+}
+function sportStopSensors() {
+  const sp = S.sport;
+  window.removeEventListener('devicemotion', sportMotion);
+  if (sp.watchId != null && navigator.geolocation) {
+    try { navigator.geolocation.clearWatch(sp.watchId); } catch (e) { /* ignore */ }
+    sp.watchId = null;
+  }
+  clearInterval(sp.timer); sp.timer = null;
+}
+async function sportToggle() {
+  const sp = S.sport;
+  if (sp.active) { sportStopSensors(); sp.active = false; toast('已暂停，可稍后继续'); render(); return; }
+  if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') {
+    try { await DeviceMotionEvent.requestPermission(); } catch (e) { /* ignore */ }
+  }
+  if (!sp.startAt) sp.startAt = Date.now();
+  sp.active = true; sp.saved = false;
+  window.addEventListener('devicemotion', sportMotion);
+  if (navigator.geolocation) {
+    sp.watchId = navigator.geolocation.watchPosition(sportOnPos, function () {}, { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 });
+  }
+  clearInterval(sp.timer);
+  sp.timer = setInterval(sportTick, 1000);
+  render();
+  toast('开始运动 · ' + (sp.mode === 'run' ? '跑步' : '步行') + '，边走边计步');
+}
+function sportFinish() {
+  const sp = S.sport;
+  sportStopSensors();
+  sp.active = false;
+  if (!sp.steps && !sp.startAt) { toast('还没有运动数据，先点「开始」'); render(); return; }
+  sportSave();
+}
+async function sportSave() {
+  const sp = S.sport;
+  const sec = sportElapsed();
+  const dist = Math.round(sportDist());
+  const payload = { username: sportUser(), activity: sp.mode, steps: sp.steps, distance_m: dist, duration_s: sec };
+  const saved = await sportApi('steps', { method: 'POST', body: payload });
+  try {
+    const arr = JSON.parse(localStorage.getItem('xm3.sports') || '[]');
+    arr.unshift({ ...payload, created_at: new Date().toISOString() });
+    localStorage.setItem('xm3.sports', JSON.stringify(arr.slice(0, 50)));
+  } catch (e) { /* ignore */ }
+  record('运动', (sp.mode === 'run' ? '跑步' : '步行') + '打卡 ' + sp.steps + ' 步', (dist / 1000).toFixed(2) + ' 公里 · ' + fmtDur(sec), null);
+  sp.steps = 0; sp.distance = 0; sp.startAt = 0; sp.lastPos = null; sp.saved = true;
+  toast(saved === null ? '已保存到本机（云端未连接）' : '打卡成功，已同步云端');
+  render();
+}
+function sportManual() {
+  const v = window.prompt('输入本次步数（可先看手机健康数据）', '');
+  if (v == null) return;
+  const n = parseInt(v, 10);
+  if (!n || n <= 0) { toast('请输入有效步数'); return; }
+  S.sport.steps += n;
+  toast('已录入 ' + n + ' 步，点「结束并保存」写入打卡');
+  render();
+}
+async function loadSportData() {
+  const stats = document.getElementById('sportStats');
+  const history = document.getElementById('sportHistory');
+  if (!stats && !history) return;
+  const user = sportUser();
+  let rows = await sportApi('steps?username=eq.' + encodeURIComponent(user) + '&select=activity,steps,distance_m,duration_s,created_at&order=created_at.desc&limit=30');
+  if (rows === null) {
+    try { rows = JSON.parse(localStorage.getItem('xm3.sports') || '[]'); } catch (e) { rows = []; }
+  }
+  const today = new Date().toDateString();
+  const inToday = rows.filter(function (r) { return new Date(r.created_at || Date.now()).toDateString() === today; });
+  const tSteps = inToday.reduce(function (a, r) { return a + (r.steps || 0); }, 0);
+  const tDist = inToday.reduce(function (a, r) { return a + (r.distance_m || 0); }, 0);
+  const allSteps = rows.reduce(function (a, r) { return a + (r.steps || 0); }, 0);
+  if (stats) {
+    stats.innerHTML = '<div class="k"><b>' + tSteps + '</b><span>今日步数</span></div>'
+      + '<div class="k"><b>' + (tDist / 1000).toFixed(2) + '</b><span>今日公里</span></div>'
+      + '<div class="k"><b>' + rows.length + '</b><span>累计打卡</span></div>'
+      + '<div class="k"><b>' + allSteps + '</b><span>累计步数</span></div>';
+  }
+  if (!history) return;
+  if (!rows.length) { history.innerHTML = '<div class="empty">还没有打卡，点上方「开始」走一段吧。</div>'; return; }
+  history.innerHTML = rows.map(function (r) {
+    const run = r.activity === 'run';
+    const km = ((r.distance_m || 0) / 1000).toFixed(2);
+    const dur = fmtDur(r.duration_s || 0);
+    const when = fmtWhen(new Date(r.created_at || Date.now()).getTime());
+    return '<div class="flow-item"><div class="fl-body"><div class="fl-line">'
+      + '<span class="flow-cat">' + (run ? '跑步' : '步行') + '</span>'
+      + '<b>' + (r.steps || 0) + ' 步</b><time class="mono">' + when + '</time></div>'
+      + '<small>' + km + ' 公里 · ' + dur + '</small></div></div>';
+  }).join('');
+}
+function vSport() {
+  const sp = S.sport;
+  const sec = sportElapsed();
+  const dist = sportDist();
+  const running = sp.active;
+  return `<div class="wrap">
+    <p class="kicker">SPORT · 运动打卡</p>
+    <h1>步行 / 跑步</h1>
+    <p class="lead">用手机传感器自动计步，或用 GPS 估算距离；也可手动录入。打卡存入云端，电脑与手机共享。</p>
+    <div class="card">
+      <div class="chips">
+        <button class="chip ${sp.mode === 'walk' ? 'on' : ''}" data-act="sportMode" data-c="walk">🚶 步行</button>
+        <button class="chip ${sp.mode === 'run' ? 'on' : ''}" data-act="sportMode" data-c="run">🏃 跑步</button>
+      </div>
+      <div class="stat4" style="margin-top:12px">
+        <div class="k"><b id="spSteps">${sp.steps}</b><span>步数</span></div>
+        <div class="k"><b id="spTime">${fmtDur(sec)}</b><span>时长</span></div>
+        <div class="k"><b id="spDist">${(dist / 1000).toFixed(2)}</b><span>公里</span></div>
+        <div class="k"><b id="spKcal">${Math.round(sp.steps * (sp.mode === 'run' ? 0.06 : 0.04))}</b><span>千卡</span></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <button class="btn" data-act="sportToggle">${running ? '⏸ 暂停' : (sp.steps || sp.startAt ? '▶ 继续' : '▶ 开始')}</button>
+        <button class="btn ghost" data-act="sportFinish">■ 结束并保存</button>
+        <button class="btn ghost" data-act="sportManual">✎ 手动录步数</button>
+      </div>
+      ${sp.saved ? '<p class="muted" style="margin:8px 0 0">已完成一次打卡，可继续下一段。</p>' : ''}
+    </div>
+    <div class="card">
+      <p class="label">今日与累计</p>
+      <div class="stat4" id="sportStats">
+        <div class="k"><b>—</b><span>今日步数</span></div>
+        <div class="k"><b>—</b><span>今日公里</span></div>
+        <div class="k"><b>—</b><span>累计打卡</span></div>
+        <div class="k"><b>—</b><span>累计步数</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <p class="label">最近打卡</p>
+      <div id="sportHistory" class="flow-list"><div class="empty">加载中…</div></div>
+    </div>
+  </div>`;
+}
+window.addEventListener('beforeunload', sportStopSensors);
 function vMine() {
   const covPois = new Set(S.flows.filter(f => f.ref && f.ref.type === 'poi').map(f => f.ref.id)).size;
   const today = S.flows.filter(f => new Date(f.t).toDateString() === new Date().toDateString()).length;
@@ -2683,6 +2882,10 @@ document.addEventListener('click', e => {
   const act = el.dataset.act, id = el.dataset.id, view = el.dataset.view;
   switch (act) {
     case 'go': go(view); break;
+    case 'sportMode': S.sport.mode = el.dataset.c === 'run' ? 'run' : 'walk'; render(); break;
+    case 'sportToggle': sportToggle(); break;
+    case 'sportFinish': sportFinish(); break;
+    case 'sportManual': sportManual(); break;
     case 'poi': {
       const p = poi(id);
       if (p) record('景点', '查看「' + p.name + '」', p.cat, { type: 'poi', id });
