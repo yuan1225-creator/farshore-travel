@@ -59,11 +59,12 @@ function bindLive(input, validate) {
 bindLive(usernameInput, usernameError);
 bindLive(favoriteInput, favoriteError);
 
-const API_BASE = window.location.hostname === 'yuan1225-creator.github.io'
-  ? 'http://192.168.213.70:3000'
-  : 'http://localhost:3000';
+const API_BASE = '';
 
 async function apiPost(endpoint, body) {
+  if (window.FARSHORE_DB && window.FARSHORE_DB.ready) {
+    if (endpoint === '/api/verify-identity') return window.FARSHORE_DB.verifyIdentity(body);
+  }
   try {
     const res = await fetch(`${API_BASE}${endpoint}`, {
       method: 'POST',
@@ -72,7 +73,7 @@ async function apiPost(endpoint, body) {
     });
     return await res.json();
   } catch (err) {
-    return { success: false, message: '无法连接服务器，请检查网络。' };
+    return { success: false, code: 'NETWORK_ERROR', message: '网络连接失败，请检查网络后重试。' };
   }
 }
 

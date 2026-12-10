@@ -388,6 +388,12 @@ function lsWrite(users) {
 }
 
 async function apiPost(endpoint, body) {
+  if (window.FARSHORE_DB && window.FARSHORE_DB.ready) {
+    if (endpoint === '/api/register') return window.FARSHORE_DB.register(body);
+    if (endpoint === '/api/login') return window.FARSHORE_DB.login(body);
+    if (endpoint === '/api/verify-identity') return window.FARSHORE_DB.verifyIdentity(body);
+    if (endpoint === '/api/reset-password') return window.FARSHORE_DB.resetPassword(body);
+  }
   if (localMode) {
     const users = lsRead();
     const { username, password, favorite } = body;
