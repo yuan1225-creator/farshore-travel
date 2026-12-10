@@ -1595,7 +1595,7 @@ const S = {
   recog: null,
   geo: null,
   geoQuery: '',
-  voice: (function () { try { return localStorage.getItem('xm3.voice') || ''; } catch (e) { return ''; } })(),
+  voice: (function () { try { return localStorage.getItem('xm3.voice') || 'zh-CN-XiaoxiaoNeural'; } catch (e) { return 'zh-CN-XiaoxiaoNeural'; } })(),
   audio: { on: false, cur: 0, rate: 1, timer: null, poiId: null }
 };
 
@@ -1675,6 +1675,18 @@ function speechText(p) {
 function stopSpeech() {
   if (speechSupported()) window.speechSynthesis.cancel();
 }
+function speakWithBrowser(text, onEnd) {
+  if (!speechSupported()) return false;
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = 'zh-CN';
+  utter.rate = S.audio.rate || 1;
+  const v = pickVoice();
+  if (v) utter.voice = v;
+  if (onEnd) utter.onend = onEnd;
+  window.speechSynthesis.speak(utter);
+  return true;
+}
 function audioPlay(id) {
   const p = poi(id);
   if (!p) return;
@@ -1682,49 +1694,51 @@ function audioPlay(id) {
   if (S.audio.poiId !== id) { S.audio.cur = 0; S.audio.poiId = id; }
   S.audio.on = true;
   clearInterval(S.audio.timer);
-  if (speechSupported()) {
-    stopSpeech();
-    const text = speechText(p);
-    const rate = S.audio.rate || 1;
-    const est = Math.max(10, Math.round(text.length / 3.6 / rate));
-    S.audio.durEst = est;
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = 'zh-CN';
-    utter.rate = rate;
-    const chosen = pickVoice();
-    if (chosen) utter.voice = chosen;
-    utter.onend = function () {
-      if (S.audio.on && S.audio.poiId === id) {
-        S.audio.cur = est;
-        audioPause();
-        record('景点', '听完「' + p.name + '」AI 讲解', 'AI 合成语音', { type: 'poi', id: p.id });
-      }
-    };
-    S.audio.utter = utter;
-    window.speechSynthesis.speak(utter);
-    S.audio.timer = setInterval(function () {
-      S.audio.cur = Math.min(est, S.audio.cur + 0.5);
-      const fill = $('#audFill'), ct = $('#audCur');
-      if (fill) fill.style.width = (S.audio.cur / est * 100).toFixed(1) + '%';
-      if (ct) ct.textContent = mmss(S.audio.cur);
-    }, 500);
-  } else {
-    S.audio.timer = setInterval(function () {
-      S.audio.cur += S.audio.rate;
-      if (S.audio.cur >= p.dur) {
-        S.audio.cur = p.dur; audioPause();
-        record('景点', '听完「' + p.name + '」讲解', '音频完播（演示）', { type: 'poi', id: p.id });
-      }
-      const fill = $('#audFill'), ct = $('#audCur');
-      if (fill) fill.style.width = (S.audio.cur / p.dur * 100).toFixed(1) + '%';
-      if (ct) ct.textContent = mmss(S.audio.cur);
-    }, 1000);
-  }
+  const text = speechText(p);
+  const rate = S.audio.rate || 1;
+  const est = Math.max(10, Math.round(text.length / 3.6 / rate));
+  S.audio.durEst = est;
+  S.audio.timer = setInterval(function () {
+    S.audio.cur = Math.min(est, S.audio.cur + 0.5);
+    const fill = $('#audFill'), ct = $('#audCur');
+    if (fill) fill.style.width = (S.audio.cur / est * 100).toFixed(1) + '%';
+    if (ct) ct.textContent = mmss(S.audio.cur);
+  }, 500);
   syncAudioBtn();
-  record('景点', '播放「' + p.name + '」讲解', (speechSupported() ? 'AI 合成语音' : '模拟') + ' · ' + p.cat, { type: 'poi', id: p.id });
+  const engine = (window.FARSHORE_TTS && window.FARSHORE_TTS.ready)
+    ? 'Edge 神经语音'
+    : (speechSupported() ? '系统语音' : '模拟');
+  record('景点', '播放「' + p.name + '」讲解', engine + ' · ' + p.cat, { type: 'poi', id: p.id });
+  const finish = function () {
+    if (S.audio.on && S.audio.poiId === id) {
+      S.audio.cur = est;
+      audioPause();
+      record('景点', '听完「' + p.name + '」AI 讲解', 'AI 合成语音', { type: 'poi', id: p.id });
+    }
+  };
+  const tts = window.FARSHORE_TTS;
+  if (tts && tts.ready) {
+    tts.speak(text, S.voice).then(function (ok) {
+      if (ok) { setTimeout(finish, est * 1000); return; }
+      if (S.audio.on && S.audio.poiId === id) speakWithBrowser(text, finish);
+    });
+    return;
+  }
+  if (speakWithBrowser(text, finish)) return;
+  S.audio.timer = setInterval(function () {
+    S.audio.cur += S.audio.rate;
+    if (S.audio.cur >= p.dur) {
+      S.audio.cur = p.dur; audioPause();
+      record('景点', '听完「' + p.name + '」讲解', '音频完播（演示）', { type: 'poi', id: p.id });
+    }
+    const fill = $('#audFill'), ct = $('#audCur');
+    if (fill) fill.style.width = (S.audio.cur / p.dur * 100).toFixed(1) + '%';
+    if (ct) ct.textContent = mmss(S.audio.cur);
+  }, 1000);
 }
 function audioPause() {
   S.audio.on = false;
+  if (window.FARSHORE_TTS) window.FARSHORE_TTS.stop();
   stopSpeech();
   clearInterval(S.audio.timer); S.audio.timer = null;
   syncAudioBtn();
@@ -1762,14 +1776,24 @@ function pickVoice() {
   if (!S.voice) return list[0];
   return list.find(function (v) { return v.name === S.voice; }) || list[0];
 }
+const EDGE_VOICES = [
+  ['zh-CN-XiaoxiaoNeural', '晓晓 · 女声 · 温暖'],
+  ['zh-CN-XiaoyiNeural', '晓伊 · 女声 · 活泼'],
+  ['zh-CN-YunxiNeural', '云希 · 男声 · 阳光'],
+  ['zh-CN-YunjianNeural', '云健 · 男声 · 激昂'],
+  ['zh-CN-YunyangNeural', '云扬 · 男声 · 播音'],
+  ['zh-CN-YunxiaNeural', '云夏 · 男声 · 少年'],
+  ['zh-CN-liaoning-XiaobeiNeural', '晓北 · 东北'],
+  ['zh-CN-shaanxi-XiaoniNeural', '晓妮 · 陕西'],
+  ['zh-TW-HsiaoChenNeural', '晓臻 · 台湾'],
+  ['zh-HK-HiuMaanNeural', '晓曼 · 粤语'],
+];
 function voiceOptions() {
-  const list = zhVoices();
-  if (!list.length) return '<option value="">系统默认音色</option>';
-  const cur = S.voice || '';
-  return ['<option value="">系统默认音色</option>'].concat(list.map(function (v) {
-    return '<option value="' + esc(v.name) + '"' + (v.name === cur ? ' selected' : '') + '>'
-      + esc(v.name + ' · ' + v.lang) + '</option>';
-  })).join('');
+  const cur = S.voice || EDGE_VOICES[0][0];
+  return EDGE_VOICES.map(function (v) {
+    return '<option value="' + v[0] + '"' + (v[0] === cur ? ' selected' : '') + '>'
+      + esc(v[1]) + '</option>';
+  }).join('');
 }
 function setVoice(name) {
   S.voice = name || '';
@@ -1785,16 +1809,17 @@ function setVoice(name) {
 }
 function speakSite() {
   const st = site();
-  if (!speechSupported()) { toast('当前浏览器不支持语音合成，请用 Chrome / Safari'); return; }
-  window.speechSynthesis.cancel();
   const text = st.city + st.name + '，位于' + st.area + '。这里有 ' + st.pois.length + ' 个讲解点：'
     + st.pois.map(p => p.name).join('、') + '。点开任意讲解点，即可收听 AI 合成讲解。';
-  const utter = new SpeechSynthesisUtterance(text);
-  utter.lang = 'zh-CN';
-  utter.rate = 1;
-  const siteVoice = pickVoice();
-  if (siteVoice) utter.voice = siteVoice;
-  window.speechSynthesis.speak(utter);
+  const tts = window.FARSHORE_TTS;
+  if (tts && tts.ready) {
+    tts.speak(text, S.voice).then(function (ok) {
+      if (!ok) speakWithBrowser(text, null);
+    });
+  } else if (!speakWithBrowser(text, null)) {
+    toast('当前环境不支持语音合成，请用 Chrome / Safari');
+    return;
+  }
   record('景点', '收听「' + st.name + '」街区介绍', 'AI 合成语音', null);
   toast('正在用 AI 合成语音介绍「' + st.name + '」');
 }
