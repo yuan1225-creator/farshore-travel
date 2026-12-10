@@ -79,7 +79,12 @@ button {
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  transition: background-image 0.8s ease-in-out;
+  opacity: 0;
+  transition: opacity 0.55s ease;
+}
+
+.bg-layer.is-loaded {
+  opacity: 1;
 }
 
 .bg-overlay {

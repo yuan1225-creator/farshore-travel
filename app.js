@@ -7,12 +7,27 @@ const BG_IMAGES = 38;
 const BG_KEY = 'farshore_bg_index';
 const bgLayer = $('#bg-layer');
 
+function bgUrl(index) {
+  const num = String(index).padStart(2, '0');
+  return `./images/bg${num}.jpg`;
+}
+
 function pickBackground() {
+  if (!bgLayer) return;
   let index = parseInt(localStorage.getItem(BG_KEY) || '0', 10);
   index = (index % BG_IMAGES) + 1;
   localStorage.setItem(BG_KEY, String(index));
-  const num = String(index).padStart(2, '0');
-  bgLayer.style.backgroundImage = `url('./images/bg${num}.jpg')`;
+  const img = new Image();
+  img.onload = function () {
+    bgLayer.style.backgroundImage = `url(${bgUrl(index)})`;
+    bgLayer.classList.add('is-loaded');
+  };
+  img.onerror = function () {
+    bgLayer.classList.add('is-loaded');
+  };
+  img.src = bgUrl(index);
+  const next = new Image();
+  next.src = bgUrl((index % BG_IMAGES) + 1);
 }
 
 const views = {

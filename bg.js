@@ -8,12 +8,26 @@ function getNextBgIndex() {
   return index;
 }
 
+function bgUrl(index) {
+  const num = String(index).padStart(2, '0');
+  return './images/bg' + num + '.jpg';
+}
+
 function applyBackground() {
   const bgLayer = document.getElementById('bg-layer');
   if (!bgLayer) return;
   const index = getNextBgIndex();
-  const num = String(index).padStart(2, '0');
-  bgLayer.style.backgroundImage = `url('./images/bg${num}.jpg')`;
+  const img = new Image();
+  img.onload = function () {
+    bgLayer.style.backgroundImage = 'url(' + bgUrl(index) + ')';
+    bgLayer.classList.add('is-loaded');
+  };
+  img.onerror = function () {
+    bgLayer.classList.add('is-loaded');
+  };
+  img.src = bgUrl(index);
+  const next = new Image();
+  next.src = bgUrl((index % BG_IMAGES) + 1);
 }
 
 applyBackground();
