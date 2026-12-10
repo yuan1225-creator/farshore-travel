@@ -405,7 +405,11 @@ loginForm.addEventListener('submit', async (event) => {
     });
     if (result.success) {
       pickBackground();
-      showToast('登录成功，正在进入「远岸」旅行手账。');
+      sessionStorage.setItem('farshore_user', $('#login-username').value.trim());
+      showToast('登录成功，正在进入「巷陌」导览。');
+      window.setTimeout(() => {
+        window.location.href = './trails/guide.html';
+      }, 1200);
     } else {
       switch (result.code) {
         case 'USER_NOT_FOUND':
