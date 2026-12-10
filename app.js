@@ -369,11 +369,62 @@ randomCaptcha();
 const loginForm = $('#login-form');
 const registerForm = $('#register-form');
 
-const API_BASE = window.location.hostname === 'yuan1225-creator.github.io'
-  ? 'http://192.168.213.70:3000'
-  : 'http://localhost:3000';
+const IS_GITHUB_PAGES = window.location.hostname === 'yuan1225-creator.github.io';
+const API_BASE = IS_GITHUB_PAGES ? '' : '';
+
+const LS_KEY = 'farshore_users';
+
+function lsRead() {
+  try {
+    return JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function lsWrite(users) {
+  localStorage.setItem(LS_KEY, JSON.stringify(users));
+}
 
 async function apiPost(endpoint, body) {
+  if (IS_GITHUB_PAGES) {
+    const users = lsRead();
+    const { username, password, favorite } = body;
+
+    if (endpoint === '/api/register') {
+      if (users.find((u) => u.user === username)) {
+        return { success: false, code: 'USER_EXISTS', message: '该用户名已存在，请更换。' };
+      }
+      users.push({ id: Date.now(), user: username, password, favorite, created_at: new Date().toISOString() });
+      lsWrite(users);
+      return { success: true, message: '账户创建成功。' };
+    }
+
+    if (endpoint === '/api/login') {
+      const row = users.find((u) => u.user === username);
+      if (!row) return { success: false, code: 'USER_NOT_FOUND', message: '账号不存在，请先注册。' };
+      if (row.password !== password) return { success: false, code: 'PASSWORD_ERROR', message: '密码错误，请重试。' };
+      return { success: true, message: '登录成功。' };
+    }
+
+    if (endpoint === '/api/verify-identity') {
+      const row = users.find((u) => u.user === username);
+      if (!row) return { success: false, code: 'USER_NOT_FOUND', message: '账号不存在。' };
+      if (row.favorite !== favorite) return { success: false, code: 'FAVORIT_ERROR', message: '最爱的人验证失败。' };
+      return { success: true, message: '身份验证通过。' };
+    }
+
+    if (endpoint === '/api/reset-password') {
+      const row = users.find((u) => u.user === username);
+      if (!row) return { success: false, code: 'USER_NOT_FOUND', message: '账号不存在。' };
+      row.password = password;
+      lsWrite(users);
+      return { success: true, message: '密码已更新。' };
+    }
+
+    return { success: false, message: '接口不存在' };
+  }
+
   try {
     const res = await fetch(`${API_BASE}${endpoint}`, {
       method: 'POST',
