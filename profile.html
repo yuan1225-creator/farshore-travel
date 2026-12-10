@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="FARSHORE 远岸 · 我的主页：头像、旅行足迹照片与讲解音频">
+  <title>我的 · FARSHORE 远岸</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body class="recovery-page">
+  <div class="bg-layer" id="bg-layer" aria-hidden="true"></div>
+  <div class="bg-overlay" aria-hidden="true"></div>
+
+  <header class="recovery-topbar">
+    <a class="back-btn" href="./trails/guide.html">← 返回导览</a>
+    <span class="recovery-topbar-title">我的</span>
+  </header>
+
+  <main class="recovery-main">
+    <section class="recovery-card profile-card">
+      <p class="eyebrow"><span>PERSONAL</span></p>
+      <h1 id="profile-title" tabindex="-1">我的主页</h1>
+      <p class="lede">管理头像、旅行足迹照片与景点讲解音频，电脑和手机共享同一份数据。</p>
+
+      <div class="profile-head">
+        <img id="avatar-img" class="avatar-img" alt="头像">
+        <div class="profile-head-info">
+          <strong id="profile-user">旅行者</strong>
+          <label class="btn-ghost">
+            <input type="file" id="avatar-input" accept="image/*" hidden>
+            更换头像
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <section class="recovery-card profile-card">
+      <h2 class="profile-h2">旅行足迹照片</h2>
+      <div class="field">
+        <div class="field-head"><label for="checkin-city">地点</label></div>
+        <div class="control"><input id="checkin-city" type="text" placeholder="宽窄巷子 · 成都"></div>
+      </div>
+      <div class="field">
+        <div class="field-head"><label for="checkin-caption">配文</label></div>
+        <div class="control"><input id="checkin-caption" type="text" placeholder="这一刻的故事"></div>
+      </div>
+      <label class="btn-primary btn-upload">
+        <input type="file" id="checkin-input" accept="image/*" hidden>
+        上传照片打卡
+      </label>
+      <div class="media-grid" id="checkin-grid"></div>
+    </section>
+
+    <section class="recovery-card profile-card">
+      <h2 class="profile-h2">景点讲解音频</h2>
+      <div class="field">
+        <div class="field-head"><label for="narr-site">街区名称</label></div>
+        <div class="control"><input id="narr-site" type="text" placeholder="宽窄巷子"></div>
+      </div>
+      <div class="field">
+        <div class="field-head"><label for="narr-title">讲解标题</label></div>
+        <div class="control"><input id="narr-title" type="text" placeholder="青砖门洞的来历"></div>
+      </div>
+      <label class="btn-primary btn-upload">
+        <input type="file" id="narr-input" accept="audio/*" hidden>
+        上传讲解音频
+      </label>
+      <div class="media-list" id="narr-list"></div>
+    </section>
+  </main>
+
+  <footer class="recovery-footer">
+    <span>FARSHORE · 远岸</span>
+    <nav class="flow-nav">
+      <a href="./index.html">登录</a>
+      <a href="./index.html#register">注册</a>
+      <a href="./forgot.html">找回密码</a>
+      <a href="./help-login.html">帮助</a>
+      <a href="./terms.html">服务条款</a>
+      <a href="./privacy.html">隐私政策</a>
+    </nav>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <span class="toast-text"></span>
+  </div>
+
+  <script src="./supabase-config.js" defer></script>
+  <script src="./supabase-client.js" defer></script>
+  <script src="./bg.js" defer></script>
+  <script src="./device.js" defer></script>
+  <script src="./profile.js" defer></script>
+</body>
+</html>

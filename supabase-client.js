@@ -99,6 +99,107 @@
         return NETWORK;
       }
     },
+
+    async uploadFile(bucket, path, file) {
+      try {
+        const cleanPath = path.split('/').map(encodeURIComponent).join('/');
+        const res = await fetch(URL + '/storage/v1/object/' + bucket + '/' + cleanPath, {
+          method: 'POST',
+          headers: {
+            apikey: KEY,
+            Authorization: 'Bearer ' + KEY,
+            'Content-Type': file.type || 'application/octet-stream',
+            'x-upsert': 'true',
+            'cache-control': '31536000',
+          },
+          body: file,
+        });
+        if (!res.ok) {
+          return { success: false, message: '上传失败：' + (await res.text()) };
+        }
+        const publicUrl = URL + '/storage/v1/object/public/' + bucket + '/' + cleanPath;
+        return { success: true, url: publicUrl };
+      } catch (e) {
+        return { success: false, message: '网络异常，上传失败。' };
+      }
+    },
+
+    async updateAvatar(username, url) {
+      try {
+        const r = await request('users?username=eq.' + encodeURIComponent(username), {
+          method: 'PATCH',
+          prefer: 'return=minimal',
+          body: { avatar_url: url },
+        });
+        return { success: r.ok, url };
+      } catch (e) {
+        return { success: false };
+      }
+    },
+
+    async getProfile(username) {
+      try {
+        const r = await request('users?username=eq.' + encodeURIComponent(username) + '&select=username,avatar_url');
+        if (!r.ok || !r.data || !r.data.length) return { success: false };
+        return { success: true, data: r.data[0] };
+      } catch (e) {
+        return { success: false };
+      }
+    },
+
+    async addCheckin(body) {
+      const { username, caption, photo_url, city } = body;
+      try {
+        const r = await request('checkins', {
+          method: 'POST',
+          prefer: 'return=minimal',
+          body: { username, caption, photo_url, city },
+        });
+        return { success: r.ok };
+      } catch (e) {
+        return { success: false };
+      }
+    },
+
+    async listCheckins(username) {
+      try {
+        const q = username
+          ? 'checkins?username=eq.' + encodeURIComponent(username) + '&select=id,username,caption,photo_url,city,created_at&order=created_at.desc'
+          : 'checkins?select=id,username,caption,photo_url,city,created_at&order=created_at.desc&limit=60';
+        const r = await request(q);
+        if (!r.ok) return { success: false, data: [] };
+        return { success: true, data: r.data || [] };
+      } catch (e) {
+        return { success: false, data: [] };
+      }
+    },
+
+    async addNarration(body) {
+      const { site, title, audio_url } = body;
+      try {
+        const r = await request('narrations', {
+          method: 'POST',
+          prefer: 'return=minimal',
+          body: { site, title, audio_url },
+        });
+        return { success: r.ok };
+      } catch (e) {
+        return { success: false };
+      }
+    },
+
+    async listNarrations(site) {
+      try {
+        const q = site
+          ? 'narrations?site=eq.' + encodeURIComponent(site) + '&select=id,title,audio_url,site&order=created_at.desc'
+          : 'narrations?select=id,title,audio_url,site&order=created_at.desc&limit=100';
+        const r = await request(q);
+        if (!r.ok) return { success: false, data: [] };
+        return { success: true, data: r.data || [] };
+      } catch (e) {
+        return { success: false, data: [] };
+      }
+    },
   };
 
   window.FARSHORE_DB = DB;
