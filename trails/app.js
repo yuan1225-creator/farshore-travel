@@ -1595,6 +1595,7 @@ const S = {
   recog: null,
   geo: null,
   geoQuery: '',
+  voice: (function () { try { return localStorage.getItem('xm3.voice') || ''; } catch (e) { return ''; } })(),
   audio: { on: false, cur: 0, rate: 1, timer: null, poiId: null }
 };
 
@@ -1690,6 +1691,8 @@ function audioPlay(id) {
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = 'zh-CN';
     utter.rate = rate;
+    const chosen = pickVoice();
+    if (chosen) utter.voice = chosen;
     utter.onend = function () {
       if (S.audio.on && S.audio.poiId === id) {
         S.audio.cur = est;
@@ -1747,6 +1750,39 @@ function audioRate() {
   }
   syncAudioBtn();
 }
+function zhVoices() {
+  if (!speechSupported()) return [];
+  return window.speechSynthesis.getVoices().filter(function (v) {
+    return /^zh/i.test(v.lang) || /Chinese|中文|普通话|Huihui|Yaoyao|Xiaoxiao|Tingting|Meijia|Kangkang/i.test(v.name);
+  });
+}
+function pickVoice() {
+  const list = zhVoices();
+  if (!list.length) return null;
+  if (!S.voice) return list[0];
+  return list.find(function (v) { return v.name === S.voice; }) || list[0];
+}
+function voiceOptions() {
+  const list = zhVoices();
+  if (!list.length) return '<option value="">系统默认音色</option>';
+  const cur = S.voice || '';
+  return ['<option value="">系统默认音色</option>'].concat(list.map(function (v) {
+    return '<option value="' + esc(v.name) + '"' + (v.name === cur ? ' selected' : '') + '>'
+      + esc(v.name + ' · ' + v.lang) + '</option>';
+  })).join('');
+}
+function setVoice(name) {
+  S.voice = name || '';
+  try { localStorage.setItem('xm3.voice', S.voice); } catch (e) {}
+  toast(name ? ('已选用音色：' + name) : '已恢复系统默认音色');
+  if (S.audio.on && S.audio.poiId) {
+    const cur = S.audio.poiId;
+    S.audio.on = false;
+    audioPlay(cur);
+    return;
+  }
+  render();
+}
 function speakSite() {
   const st = site();
   if (!speechSupported()) { toast('当前浏览器不支持语音合成，请用 Chrome / Safari'); return; }
@@ -1756,6 +1792,8 @@ function speakSite() {
   const utter = new SpeechSynthesisUtterance(text);
   utter.lang = 'zh-CN';
   utter.rate = 1;
+  const siteVoice = pickVoice();
+  if (siteVoice) utter.voice = siteVoice;
   window.speechSynthesis.speak(utter);
   record('景点', '收听「' + st.name + '」街区介绍', 'AI 合成语音', null);
   toast('正在用 AI 合成语音介绍「' + st.name + '」');
@@ -2168,12 +2206,15 @@ function vPoi() {
           <div class="aud-fill" id="audFill" style="width:${(cur / p.dur * 100).toFixed(1)}%"></div>
         </div>
         <span class="mono muted" id="audCur">${mmss(cur)}</span>
-        <span class="mono muted">/ ${mmss(p.dur)}</span>
+        <span class="muted">AI 语音</span>
       </div>
       <div class="aud-subs">
         <button class="btn sm ghost" data-act="audseek" data-d="-15">−15s</button>
         <button class="btn sm ghost" id="audRate" data-act="audrate">${S.audio.rate}x</button>
         <button class="btn sm ghost" data-act="audseek" data-d="15">+15s</button>
+        <label class="voice-pick">音色
+          <select id="voiceSel" data-act="voice">${voiceOptions()}</select>
+        </label>
         <span class="muted">保持页面在前台收听</span>
       </div>
       <p class="subtitle" id="subtitle">${playing ? '正在播放：' + esc(p.hook) : '点「播放」开始听讲解（演示音频）。'}</p>
@@ -2749,6 +2790,10 @@ document.addEventListener('change', e => {
     if (S.view === 'poi' || S.view === 'route') S.view = 'map';
     parseHash(); render();
   }
+  if (el.dataset.act === 'voice') {
+    setVoice(el.value);
+    return;
+  }
   if (el.dataset.act === 'pickimg' && el.files && el.files[0]) {
     const r = RECOG_POOL[Math.floor(Math.random() * RECOG_POOL.length)];
     S.recog = r;
@@ -2994,3 +3039,8 @@ if (!S.flows.length) {
 }
 showSplash();
 autoLocate();
+if (speechSupported()) {
+  window.speechSynthesis.onvoiceschanged = function () {
+    if (S.view === 'poi') render();
+  };
+}
