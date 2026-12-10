@@ -9,6 +9,20 @@
 <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+<div class="geofab" id="geoFab">
+  <button class="geo-pill" data-act="locate" id="geoPill" title="定位我的位置">
+    <span class="geo-dot" id="geoDot"></span>
+    <span class="geo-label" id="geoLabel">点击定位我的位置</span>
+  </button>
+  <button class="geo-go" data-act="geoSearchOpen" title="搜索目的地" aria-label="搜索目的地">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4"/></svg>
+  </button>
+  <div class="geo-panel" id="geoPanel" hidden>
+    <div class="geo-panel-head"><b id="geoPanelTitle">离你最近的景点</b><button data-act="geoClose" aria-label="关闭">✕</button></div>
+    <input class="geo-input" id="geoInput" data-act="geoInput" placeholder="想去哪？输入景点或城市" autocomplete="off">
+    <div class="geo-list" id="geoList"></div>
+  </div>
+</div>
 <div class="wx" aria-hidden="true"><canvas id="wx"></canvas></div>
 <div class="app">
   <div class="shell">
