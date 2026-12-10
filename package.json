@@ -19,7 +19,10 @@
   "dependencies": {
     "cors": "^2.8.5",
     "express": "^4.21.0",
-    "mysql2": "^3.11.0"
+    "mysql2": "^3.11.0",
+    "@capacitor/core": "9.1.1",
+    "@capacitor/android": "9.1.1",
+    "@capacitor/cli": "9.1.1"
   },
   "devDependencies": {
     "electron": "^33.4.11",
@@ -74,7 +77,9 @@
       "icon": "icon.png"
     },
     "linux": {
-      "target": ["AppImage"],
+      "target": [
+        "AppImage"
+      ],
       "icon": "icon.png",
       "category": "Utility",
       "maintainer": "yuan1225-creator <yuan1225-creator@users.noreply.github.com>"
