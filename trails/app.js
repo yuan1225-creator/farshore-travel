@@ -2105,7 +2105,17 @@ function syncAudioBtn() {
     ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg> 暂停'
     : '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg> 播放';
 }
-const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+function mmss(s) { return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); }
+
+/* ---------- 景区背景照片（38 张轮着用） ---------- */
+function siteImg(st) {
+  const n = parseInt(st && st.no, 10) || 1;
+  const idx = ((n - 1) % 38) + 1;
+  return '../images/bg' + String(idx).padStart(2, '0') + '.jpg';
+}
+function siteImgTag(st, cls) {
+  return '<img class="' + (cls || 'site-photo') + '" src="' + siteImg(st) + '" alt="' + esc(st.name) + ' 风景" loading="lazy" onerror="this.style.display=\'none\'">';
+}
 
 /* ---------- 路由 ---------- */
 const NAV = [['map', '地图'], ['routes', '路线'], ['qa', '问答'], ['mine', '我的']];
@@ -2441,7 +2451,8 @@ function mapSVG(st) {
   const pois = st.pois.slice(0, 6);
   const positions = [[92,158],[150,206],[330,128],[205,96],[322,160],[118,54]];
   return `<svg viewBox="0 0 400 240" role="img" aria-label="${esc(st.name)} 街区图">
-    <rect width="400" height="240" fill="var(--qb)"/>
+    <image href="${siteImg(st)}" x="0" y="0" width="400" height="240" preserveAspectRatio="xMidYMid slice" opacity="0.32"/>
+    <rect width="400" height="240" fill="var(--qb)" opacity="0.55"/>
     <g id="mapZoom" transform="translate(200 120) scale(1) translate(-200 -120)">
     <path d="M-10 86 C 90 72 200 100 410 80" fill="none" stroke="var(--qr)" stroke-width="18" stroke-linecap="round"/>
     <path d="M-10 172 C 110 160 240 190 410 166" fill="none" stroke="var(--qr)" stroke-width="15" stroke-linecap="round"/>
