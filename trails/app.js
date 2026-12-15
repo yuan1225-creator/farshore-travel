@@ -2116,6 +2116,10 @@ function siteImg(st) {
 function siteImgTag(st, cls) {
   return '<img class="' + (cls || 'site-photo') + '" src="' + siteImg(st) + '" alt="' + esc(st.name) + ' 风景" loading="lazy" onerror="this.style.display=\'none\'">';
 }
+function updateSiteBg() {
+  const el = document.getElementById('siteBg');
+  if (el) el.style.backgroundImage = 'url("' + siteImg(site()) + '")';
+}
 
 /* ---------- 路由 ---------- */
 const NAV = [['map', '地图'], ['routes', '路线'], ['qa', '问答'], ['mine', '我的']];
@@ -2144,6 +2148,7 @@ function onRoute() { parseHash(); render(); }
 
 /* ---------- 渲染 ---------- */
 function render() {
+  updateSiteBg();
   const sel = $('#siteSel');
   if (sel) sel.innerHTML = SITES.map((s, i) => `<option value="${i}" ${i === S.site ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
   const nav = $('#nav');
