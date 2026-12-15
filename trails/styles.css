@@ -572,3 +572,7 @@ body[data-weather="fog"]::before{filter:brightness(1.03) contrast(.97) saturate(
 .voice-pick{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--ink3)}
 .voice-pick select{height:28px;border:1px solid var(--line);border-radius:8px;background:#fff;
   color:var(--ink2);font-size:11.5px;padding:0 6px;max-width:180px}
+
+/* 整页背景随景区切换（从宽窄巷子到文殊院都会变） */
+.site-bg{position:fixed;inset:0;z-index:-1;background-size:cover;background-position:center;
+  opacity:.18;pointer-events:none;transition:background-image .5s ease}
