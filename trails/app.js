@@ -2456,8 +2456,8 @@ function mapSVG(st) {
   const pois = st.pois.slice(0, 6);
   const positions = [[92,158],[150,206],[330,128],[205,96],[322,160],[118,54]];
   return `<svg viewBox="0 0 400 240" role="img" aria-label="${esc(st.name)} 街区图">
-    <image href="${siteImg(st)}" x="0" y="0" width="400" height="240" preserveAspectRatio="xMidYMid slice" opacity="0.32"/>
-    <rect width="400" height="240" fill="var(--qb)" opacity="0.55"/>
+    <image href="${siteImg(st)}" x="0" y="0" width="400" height="240" preserveAspectRatio="xMidYMid slice" opacity="0.85"/>
+    <rect width="400" height="240" fill="var(--qb)" opacity="0.15"/>
     <g id="mapZoom" transform="translate(200 120) scale(1) translate(-200 -120)">
     <path d="M-10 86 C 90 72 200 100 410 80" fill="none" stroke="var(--qr)" stroke-width="18" stroke-linecap="round"/>
     <path d="M-10 172 C 110 160 240 190 410 166" fill="none" stroke="var(--qr)" stroke-width="15" stroke-linecap="round"/>
