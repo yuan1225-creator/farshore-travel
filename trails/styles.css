@@ -225,7 +225,7 @@ h1{font-family:var(--serif);font-weight:700}
 /* ===== 自然景观背景 + 毛玻璃（聚焦时世界退后） ===== */
 :root{--bg-photo:url('./bg-nature.jpg');--glass:rgba(255,252,245,.5);--glass-strong:rgba(255,252,245,.72)}
 body{background:#e9e4d8}
-body::before{content:"";position:fixed;inset:0;background-image:var(--bg-photo);background-size:cover;background-position:center;z-index:-2;transition:filter .6s ease,transform .6s ease}
+body::before{content:"";position:fixed;inset:0;background:#e9e4d8;z-index:-2;transition:filter .6s ease,transform .6s ease}
 body::after{content:"";position:fixed;inset:0;background:transparent;z-index:-1;transition:opacity .6s}
 body.is-typing::before{filter:none;transform:none}
 body.is-typing::after{opacity:0}
@@ -574,5 +574,4 @@ body[data-weather="fog"]::before{filter:brightness(1.03) contrast(.97) saturate(
   color:var(--ink2);font-size:11.5px;padding:0 6px;max-width:180px}
 
 /* 整页背景随景区切换（从宽窄巷子到文殊院都会变） */
-.site-bg{position:fixed;inset:0;z-index:-1;background-size:cover;background-position:center;
-  opacity:1;pointer-events:none;transition:background-image .5s ease}
+.site-bg{position:fixed;inset:0;z-index:-1;background:#e9e4d8;opacity:1;pointer-events:none;transition:background .5s ease}
