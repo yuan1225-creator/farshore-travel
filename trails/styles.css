@@ -225,13 +225,13 @@ h1{font-family:var(--serif);font-weight:700}
 /* ===== 自然景观背景 + 毛玻璃（聚焦时世界退后） ===== */
 :root{--bg-photo:url('./bg-nature.jpg');--glass:rgba(255,252,245,.5);--glass-strong:rgba(255,252,245,.72)}
 body{background:#e9e4d8}
-body::before{content:"";position:fixed;inset:0;background:#e9e4d8;z-index:-2;transition:filter .6s ease,transform .6s ease}
-body::after{content:"";position:fixed;inset:0;background:transparent;z-index:-1;transition:opacity .6s}
-body.is-typing::before{filter:none;transform:none}
-body.is-typing::after{opacity:0}
+body::before{content:"";position:fixed;inset:0;background-image:var(--bg-photo);background-size:cover;background-position:center;z-index:-2;transition:filter .6s ease,transform .6s ease}
+body::after{content:"";position:fixed;inset:0;background:linear-gradient(180deg,rgba(247,243,234,.42),rgba(247,243,234,.78));z-index:-1;transition:opacity .6s}
+body.is-typing::before{filter:blur(10px) brightness(.93);transform:scale(1.045)}
+body.is-typing::after{opacity:.92}
 .main{background:transparent}
-.card,.post,.kpi .k,.product,.modal,.sheet__x{background:rgba(255,255,255,.94);backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid rgba(255,255,255,.55);border-radius:12px;padding:14px;box-shadow:0 12px 34px -26px rgba(20,30,25,.5),inset 0 1px 0 rgba(255,255,255,.65)}
-.top{background:rgba(247,243,234,.92);backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:1px solid rgba(255,255,255,.5)}
+.card,.post,.kpi .k,.product,.modal,.sheet__x{background:var(--glass);backdrop-filter:blur(16px) saturate(1.15);-webkit-backdrop-filter:blur(16px) saturate(1.15);border:1px solid rgba(255,255,255,.55);border-radius:12px;padding:14px;box-shadow:0 12px 34px -26px rgba(20,30,25,.5),inset 0 1px 0 rgba(255,255,255,.65)}
+.top{background:rgba(247,243,234,.55);backdrop-filter:blur(18px) saturate(1.1);-webkit-backdrop-filter:blur(18px) saturate(1.1);border-bottom:1px solid rgba(255,255,255,.5)}
 .tabbar{background:rgba(247,243,234,.62);backdrop-filter:blur(18px) saturate(1.1);-webkit-backdrop-filter:blur(18px) saturate(1.1);border-top:1px solid rgba(27,46,39,.16)}
 .modal{border:1px solid rgba(255,255,255,.6);background:var(--glass-strong)}
 @media(min-width:1024px){.brandAside{background:rgba(18,48,39,.74);backdrop-filter:blur(20px) saturate(1.1);-webkit-backdrop-filter:blur(20px) saturate(1.1);border-right:1px solid rgba(255,255,255,.14)}}
@@ -540,38 +540,17 @@ body[data-weather="fog"]::before{filter:brightness(1.03) contrast(.97) saturate(
 .season-pick.on{background:var(--brick);color:#fff;border-color:var(--brick)}
 .season-note{font-size:11.5px;color:var(--ink3);margin:8px 0 0;line-height:1.6}
 
-/* 左上角：当前位置 + 目的地搜索 GO */
-.geofab{position:fixed;left:12px;top:58px;z-index:60;display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:min(92vw,520px)}
-.geo-pill{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:999px;
-  border:1px solid var(--line);background:rgba(255,255,255,.76);backdrop-filter:blur(10px);
-  color:var(--ink2);font-size:12.5px;box-shadow:0 6px 18px rgba(0,0,0,.12);cursor:pointer;max-width:78vw}
-.geo-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.geo-dot{flex:none;width:9px;height:9px;border-radius:50%;background:#c0392b;box-shadow:0 0 0 3px rgba(192,57,43,.18)}
-.geo-dot.on{background:#1f8a5b;box-shadow:0 0 0 3px rgba(31,138,91,.2)}
-.geo-go{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--brick);background:var(--brick);
-  color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.18);cursor:pointer}
-.geo-go:active{transform:translateY(1px)}
-.geo-panel{position:absolute;left:0;top:46px;width:min(92vw,360px);background:#fff;border:1px solid var(--line);
-  border-radius:14px;padding:10px;box-shadow:0 18px 40px rgba(0,0,0,.18)}
-.geo-panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:13px;color:var(--ink)}
-.geo-panel-head button{border:0;background:transparent;font-size:14px;color:var(--ink3);cursor:pointer}
-.geo-input{width:100%;height:34px;border:1px solid var(--line);border-radius:9px;padding:0 10px;
-  font-size:12.5px;margin-bottom:8px;background:#faf7ef;color:var(--ink)}
-.geo-list{max-height:46vh;overflow:auto;display:flex;flex-direction:column;gap:6px}
-.geo-item{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:9px;background:#faf7ef}
-.geo-item-info{flex:1;min-width:0}
-.geo-item-info b{display:block;font-size:12.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.geo-item-info span{font-size:11px;color:var(--ink3)}
-.geo-btn{flex:none;border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:8px;
-  height:28px;padding:0 9px;font-size:11.5px;cursor:pointer}
-.geo-btn.go{background:var(--brick);border-color:var(--brick);color:#fff}
-.geo-empty{font-size:12px;color:var(--ink3);padding:8px}
-@media (max-width:560px){.geofab{top:54px;left:10px}.geo-panel{width:84vw}}
-
-/* 音色选择 */
-.voice-pick{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--ink3)}
-.voice-pick select{height:28px;border:1px solid var(--line);border-radius:8px;background:#fff;
-  color:var(--ink2);font-size:11.5px;padding:0 6px;max-width:180px}
-
-/* 整页背景随景区切换（从宽窄巷子到文殊院都会变） */
-.site-bg{position:fixed;inset:0;z-index:-1;background:#e9e4d8;opacity:1;pointer-events:none;transition:background .5s ease}
+/* ===== 类型背景（新增古镇按类型映射到现有实景图） ===== */
+body[data-bg="brick"]{--bg-photo:url('./site-kuanzhai.jpg')}
+body[data-bg="warm"]{--bg-photo:url('./site-jinli.jpg')}
+body[data-bg="water"]{--bg-photo:url('./site-pingjiang.jpg')}
+body[data-bg="mountain"]{--bg-photo:url('./site-ciqikou.jpg')}
+body[data-bg="wall"]{--bg-photo:url('./site-sanfang.jpg')}
+body[data-bg="euro"]{--bg-photo:url('./site-zhongyang.jpg')}
+.cat-card{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:4px;cursor:pointer;min-height:0}
+.cc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cc-tag{font-size:10px;border:1px solid var(--line);padding:1px 6px;border-radius:4px;color:var(--ink2);flex:0 0 auto}
+.cc-top b{font-family:var(--serif);font-size:16px;line-height:1.3}
+.cc-loc{font-size:11px;color:var(--ink3)}
+.cc-hook{font-size:12px;color:var(--ink2);line-height:1.65;margin:2px 0 0;max-width:36ch}
+.cc-go{font-size:11px;color:var(--brick);margin-top:4px}
