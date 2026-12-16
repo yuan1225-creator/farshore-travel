@@ -493,26 +493,6 @@ function seasonSheet() {
   document.body.appendChild(mask);
 }
 
-function catFiltered() {
-  const q = (S.catQuery || '').trim();
-  const tg = S.catTag || '全部';
-  return SITES.map((s, i) => ({ s, i })).filter(({ s }) =>
-    (tg === '全部' || s.tag === tg) &&
-    (!q || (s.name + s.province + s.city + (s.hook || '') + (s.look || '')).includes(q))
-  );
-}
-function catCards(list) {
-  if (!list.length) return '<div class="empty">没有匹配的古镇。</div>';
-  return list.map(({ s, i }) => `
-    <div class="card cat-card">
-      <button class="cc-main" data-act="pickSite" data-i="${i}">
-        <div class="cc-top"><span class="cc-tag">${esc(s.tag)}</span><b>${esc(s.name)}</b></div>
-        <small class="cc-loc">${esc((s.province || '') + ' · ' + (s.city || ''))}</small>
-        <p class="cc-hook">${esc(s.hook || '')}</p>
-      </button>
-      <div class="cc-actions"><span class="cc-go" data-act="pickSite" data-i="${i}">去听 ›</span><a class="cc-nav" href="${amapNav(s)}" target="_blank" rel="noopener">高德导航 ↗</a></div>
-    </div>`).join('');
-}
 /* ===== 我的主页：头像 / 旅行足迹照片 / 讲解音频 ===== */
 function readImage(input, cb, maxW) {
   const f = input.files && input.files[0];
@@ -572,24 +552,6 @@ function vPersonal() {
     </div>
   </div>`;
 }
-function vCatalog() {
-  const list = catFiltered();
-  return `<div class="wrap">
-    <p class="kicker">ATLAS · 古镇目录</p>
-    <h1>全国古镇与古村</h1>
-    <p class="lead">共 ${SITES.length} 处 · 选一处就能听讲解；坐标为县镇近似。</p>
-    <div class="card" style="padding:10px">
-      <label class="field" style="margin:0 0 8px;display:flex;align-items:center;gap:8px">
-        <span style="font-size:14px">🔍</span>
-        <input data-act="catSearch" value="${esc(S.catQuery)}" placeholder="搜索古镇 / 省市 / 特色" style="flex:1;height:38px">
-      </label>
-      <div class="chips">${['全部', '古镇', '古村', '古城', '水乡', '古堡'].map(c => `<button class="chip ${(S.catTag || '全部') === c ? 'on' : ''}" data-act="catTag" data-c="${c}">${c}</button>`).join('')}</div>
-    </div>
-    <div id="catList" class="grid g2">${catCards(list)}</div>
-    <div class="foot"><span>新增古镇的讲解点与坐标为演示近似值，接入内容服务后可逐条替换为真实资料</span></div>
-  </div>`;
-}
-
 /* ===== 首页：地图 ===== */
 function vMap() {
   const st = site();
@@ -1248,11 +1210,6 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   if (el.dataset.act === 'search') { S.search = el.value; renderSearchList(); }
-  if (el.dataset.act === 'catSearch') {
-    S.catQuery = el.value;
-    const box = $('#catList');
-    if (box) box.innerHTML = catCards(catFiltered());
-  }
 });
 
 function renderSearchList() {
