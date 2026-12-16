@@ -203,12 +203,13 @@ function genericPois(s) {
 }
 /* ---------- 状态 ---------- */
 const LS = {
-  flows: 'xm3.flows', favs: 'xm3.favs', logged: 'xm3.logged', site: 'xm3.site', nick: 'xm3.nick', splash: 'xm3.splash', splashVer: 'xm3.splashVer', season: 'xm3.season', weather: 'xm3.weather'
+  flows: 'xm3.flows', favs: 'xm3.favs', logged: 'xm3.logged', site: 'xm3.site', nick: 'xm3.nick', splash: 'xm3.splash', splashVer: 'xm3.splashVer', season: 'xm3.season', weather: 'xm3.weather', photos: 'xm3.photos', avatar: 'xm3.avatar'
 };
 const S = {
   site: 0, view: 'map', poiId: null, routeId: null, sharePoi: null, season: '', weather: '',
   search: '', cat: '全部', flowFilter: '全部',
-  favs: [], flows: [], logged: false, nick: '游客',
+  favs: [], flows: [], logged: false, nick: '女嘉宾',
+  photos: [], avatar: '', photoDraft: '',
   qaMsgs: [{ role: 'bot', text: '你好，我是巷陌导览。可以问我：宽窄巷子为什么叫宽窄？磁器口怎么玩？三坊七巷的马鞍墙是什么？', src: null }],
   recog: null,
   audio: { on: false, cur: 0, rate: 1, timer: null, poiId: null }
@@ -249,7 +250,9 @@ function load() {
     S.flows = JSON.parse(localStorage.getItem(LS.flows) || '[]').slice(0, 30);
     S.favs = JSON.parse(localStorage.getItem(LS.favs) || '[]');
     S.logged = localStorage.getItem(LS.logged) === '1';
-    S.nick = localStorage.getItem(LS.nick) || '游客';
+    S.nick = localStorage.getItem(LS.nick) || '女嘉宾';
+    S.photos = JSON.parse(localStorage.getItem(LS.photos) || '[]');
+    S.avatar = localStorage.getItem(LS.avatar) || '';
     const st = parseInt(localStorage.getItem(LS.site) || '0', 10);
     S.site = (st >= 0 && st < SITES.length) ? st : 0;
     S.season = localStorage.getItem(LS.season) || seasonOfMonth();
@@ -330,7 +333,7 @@ function syncAudioBtn() {
 const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
 /* ---------- 路由 ---------- */
-const NAV = [['map', '地图'], ['catalog', '目录'], ['routes', '路线'], ['qa', '问答'], ['mine', '我的']];
+const NAV = [['map', '地图'], ['personal', '主页'], ['routes', '路线'], ['qa', '问答'], ['mine', '我的']];
 function go(view, id) {
   location.hash = '#/' + view + (id ? '/' + id : '');
 }
@@ -348,7 +351,7 @@ function parseHash() {
   S.sharePoi = null;
   S.poiId = parts[1] || null;
   S.routeId = parts[1] || null;
-  if (!['map', 'poi', 'routes', 'route', 'mine', 'qa', 'recognize', 'about', 'catalog'].includes(S.view)) S.view = 'map';
+  if (!['map', 'poi', 'routes', 'route', 'mine', 'qa', 'recognize', 'about', 'personal'].includes(S.view)) S.view = 'map';
   if (S.view === 'poi' && !poi(S.poiId)) S.view = 'map';
   if (S.view === 'route' && !route(S.routeId)) S.view = 'routes';
 }
@@ -377,7 +380,7 @@ function render() {
   updateSide();
   const main = $('#main');
   main.innerHTML = ({
-    map: vMap, poi: vPoi, routes: vRoutes, route: vRoute, share: vShare, catalog: vCatalog,
+    map: vMap, poi: vPoi, routes: vRoutes, route: vRoute, share: vShare, personal: vPersonal,
     mine: vMine, qa: vQa, recognize: vRecognize, about: vAbout
   }[S.view] || vMap)();
   fitMaps();
@@ -510,6 +513,65 @@ function catCards(list) {
       <div class="cc-actions"><span class="cc-go" data-act="pickSite" data-i="${i}">去听 ›</span><a class="cc-nav" href="${amapNav(s)}" target="_blank" rel="noopener">高德导航 ↗</a></div>
     </div>`).join('');
 }
+/* ===== 我的主页：头像 / 旅行足迹照片 / 讲解音频 ===== */
+function readImage(input, cb, maxW) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const w = Math.min(maxW || 900, img.width);
+      const cv = document.createElement('canvas');
+      cv.width = w; cv.height = Math.round(img.height * w / img.width);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      cb(cv.toDataURL('image/jpeg', 0.72));
+    };
+    img.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+}
+function vPersonal() {
+  const photos = S.photos || [];
+  return `<div class="wrap personal">
+    <p class="kicker">—— PERSONAL</p>
+    <h1>我的主页</h1>
+    <p class="lead">管理头像、旅行足迹照片与景点讲解音频，电脑和手机共享同一份数据。</p>
+
+    <div class="card p-head">
+      <span class="p-ava">${S.avatar ? `<img alt="头像" src="${S.avatar}">` : '头'}</span>
+      <div class="p-who">
+        <b>${esc(S.nick || '女嘉宾')}</b>
+        <small>${S.logged ? '已登录（演示）' : '本地保存 · 未登录'}</small>
+        <label class="btn sm ghost" style="display:inline-flex;margin-top:6px">更换头像
+          <input type="file" accept="image/*" data-act="avatarPick" hidden>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="label">旅行足迹照片</p>
+      <label class="field">地点<input id="phPlace" value="${esc(site().city + '·' + site().name)}" placeholder="宽窄巷子·成都"></label>
+      <label class="field">配文<input id="phText" placeholder="这一刻的故事"></label>
+      <label class="drop sm"><input type="file" accept="image/*" data-act="photoPick" hidden><span>📷 选择一张照片（可选）</span></label>
+      <div class="ph-draft" id="phDraft">${S.photoDraft ? `<img alt="待上传" src="${S.photoDraft}">` : ''}</div>
+      <button class="btn wide" data-act="photoPost" style="margin-top:8px">上传照片打卡</button>
+      ${photos.length ? `<div class="ph-grid">${photos.map((ph, i) => `
+        <figure class="ph-item">
+          ${ph.img ? `<img alt="${esc(ph.text || ph.place || '旅拍')}" src="${ph.img}">` : ''}
+          <figcaption><b>${esc(ph.place || '')}</b><span>${esc(ph.text || '')}</span><time>${fmtWhen(ph.t)}</time></figcaption>
+          <button class="ph-del" data-act="photoDel" data-i="${i}" aria-label="删除">×</button>
+        </figure>`).join('')}</div>`
+      : `<div class="empty">还没有照片，上传第一张旅拍吧。</div>`}
+    </div>
+
+    <div class="card">
+      <p class="label">景点讲解音频 · ${esc(site().name)}</p>
+      ${site().pois.map(p => `<div class="row"><span class="no" style="border-color:${p.color};color:${p.color}">${esc(p.cat)}</span><div class="t"><b>${esc(p.name)}</b><small>${esc(p.hook)}</small></div><button class="btn sm ghost" data-act="poi" data-id="${p.id}">听 ›</button></div>`).join('')}
+      <p class="muted" style="margin-top:8px">上传自己的讲解音频：接入后端后开放（当前为演示）。</p>
+    </div>
+  </div>`;
+}
 function vCatalog() {
   const list = catFiltered();
   return `<div class="wrap">
@@ -582,7 +644,6 @@ function vMap() {
     </div>
 
     <div class="grid g3" style="margin-top:6px">
-      <button class="card quick" data-act="go" data-view="catalog"><b>古镇目录</b><small>${SITES.length} 处，按省与类型找</small></button>
       <button class="card quick" data-act="go" data-view="routes"><b>主题路线</b><small>按建筑 / 市井 / 名人成线</small></button>
       <button class="card quick" data-act="go" data-view="qa"><b>问一问</b><small>街区知识问答</small></button>
       <button class="card quick" data-act="go" data-view="recognize"><b>拍照识别</b><small>认出建筑构件</small></button>
@@ -1134,6 +1195,26 @@ document.addEventListener('click', e => {
       const ms = $('.mask'); if (ms) ms.remove();
       record('系统', '切换天气：' + weatherName(S.weather), '', null); render(); break;
     }
+    case 'photoPost': {
+      const place = (($('#phPlace') || {}).value || (site().city + '·' + site().name)).trim();
+      const text = (($('#phText') || {}).value || '').trim();
+      if (!S.photoDraft && !text) { toast('写一句配文或选一张照片'); break; }
+      S.photos.unshift({ t: Date.now(), place: place, text: text, img: S.photoDraft || '' });
+      S.photos = S.photos.slice(0, 8);
+      S.photoDraft = '';
+      try { localStorage.setItem(LS.photos, JSON.stringify(S.photos)); } catch (e) {}
+      record('出行', '发布旅拍 · ' + place, text.slice(0, 20), null);
+      render(); toast('已发布到我的主页'); break;
+    }
+    case 'photoDel': {
+      const i = parseInt(el.dataset.i, 10);
+      if (i >= 0) {
+        S.photos.splice(i, 1);
+        try { localStorage.setItem(LS.photos, JSON.stringify(S.photos)); } catch (e) {}
+        render(); toast('已删除');
+      }
+      break;
+    }
     case 'splashGo': dismissSplash(); break;
     case 'shareThis': { const p = poi(id); if (p) shareSheet(p); break; }
     case 'closeShare': { const m = $('.mask'); if (m) m.remove(); break; }
@@ -1207,6 +1288,20 @@ document.addEventListener('change', e => {
     S.recog = r;
     record('识别', '拍照识别：' + r.name, '置信度 ' + Math.round(r.conf * 100) + '%', { type: 'poi', id: r.poi });
     render(); toast('识别完成');
+  }
+  if (el.dataset.act === 'avatarPick') {
+    readImage(el, url => {
+      S.avatar = url;
+      try { localStorage.setItem(LS.avatar, url); } catch (e) {}
+      render(); toast('头像已更换');
+    }, 320);
+  }
+  if (el.dataset.act === 'photoPick') {
+    readImage(el, url => {
+      S.photoDraft = url;
+      const d = $('#phDraft'); if (d) d.innerHTML = `<img alt="待上传" src="${url}">`;
+      toast('照片已就绪，点「上传照片打卡」发布');
+    }, 900);
   }
   if (el.dataset.act === 'splashPref') {
     try { localStorage.setItem(LS.splash, el.checked ? '1' : '0'); } catch (e) {}
