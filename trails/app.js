@@ -10800,17 +10800,55 @@ function parseHash() {
 function onRoute() { parseHash(); render(); }
 
 /* ---------- 渲染 ---------- */
+// 将景点地址拆分为「省 / 市 / 区县 / 乡（片区）」，用于下拉按四级归并排序
+function addrOf(s) {
+  const strip = (str, sufs) => { for (const x of sufs) { if (str.length - x.length >= 2 && str.endsWith(x)) return str.slice(0, -x.length); } return str; };
+  const dm = { '北京市': '北京', '上海市': '上海', '天津市': '天津', '重庆市': '重庆' };
+  const alias = { '大理州': '大理', '黔东南州': '黔东南', '恩施州': '恩施', '湘西州': '湘西', '海西州': '海西', '海东州': '海东', '巴音郭楞州': '巴音郭楞', '昌吉州': '昌吉', '伊犁州': '伊犁' };
+  const special = { '晋中介休': ['晋中', '介休'], '晋中介休市': ['晋中', '介休'], '理县': ['阿坝', '理县'], '宁海': ['宁波', '宁海'], '江山': ['衢州', '江山'], '海林': ['牡丹江', '海林'], '洪江': ['怀化', '洪江'], '腾冲': ['保山', '腾冲'], '开平': ['江门', '开平'] };
+  const prov = s.province || '';
+  const city = (s.city || '').trim();
+  let shi = '', qu = '';
+  if (special[city]) { shi = special[city][0]; qu = special[city][1]; }
+  else if (dm[prov]) {
+    shi = dm[prov];
+    if (city.includes('·')) qu = city.split('·').slice(1).join('·').trim();
+    else if (city === dm[prov] || city === prov) qu = '';
+    else qu = city.replace(dm[prov], '');
+    if (qu && !qu.includes('/')) qu = strip(qu, ['县', '区', '市', '旗']);
+  } else if (city.includes('·')) {
+    const p = city.split('·'); shi = p[0].trim(); qu = p.slice(1).join('·').trim();
+    if (qu && !qu.includes('/')) qu = strip(qu, ['县', '区', '市', '旗']);
+  } else {
+    const m = city.match(/^(.+?市)(.+)$/) || city.match(/^(.+?(?:州|盟|地区))(.+)$/);
+    if (m) { shi = strip(m[1].trim(), ['市']); qu = m[2].trim(); if (qu && !qu.includes('/')) qu = strip(qu, ['县', '区', '市', '旗']); }
+    else { shi = city.trim(); qu = ''; }
+    if (alias[shi]) shi = alias[shi];
+  }
+  let xiang = (s.area || '').trim();
+  if (!xiang || xiang === shi || xiang === qu || strip(xiang, ['县', '区', '市', '旗', '镇', '乡']) === shi || strip(xiang, ['县', '区', '市', '旗', '镇', '乡']) === qu) xiang = '';
+  return { prov: prov || '其他', shi: shi || '', qu: qu || '', xiang };
+}
+
 function render() {
   const sel = $('#siteSel');
   if (sel) {
+    const cmpn = (a, b) => String(a || '').localeCompare(String(b || ''), 'zh-Hans-CN');
     const groups = {};
     SITES.forEach((s, i) => {
-      const g = s.province || s.city || '其他';
-      (groups[g] = groups[g] || []).push([s, i]);
+      const a = addrOf(s);
+      const g = [a.prov, a.shi, a.qu].filter(Boolean).join(' · ') || a.prov || '其他';
+      (groups[g] = groups[g] || []).push([s, i, a]);
     });
-    sel.innerHTML = Object.entries(groups).map(([g, arr]) =>
-      `<optgroup label="${esc(g)}">${arr.map(([s, i]) => `<option value="${i}" ${i === S.site ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</optgroup>`
-    ).join('');
+    sel.innerHTML = Object.keys(groups).sort(cmpn).map(g => {
+      const arr = groups[g].sort((x, y) => cmpn(x[2].xiang, y[2].xiang) || cmpn(x[0].name, y[0].name));
+      const opts = arr.map(([s, i, a]) => {
+        const dup = a.xiang && (a.xiang === s.name || s.name.indexOf(a.xiang) >= 0);
+        const pfx = (a.xiang && !dup) ? esc(a.xiang) + ' · ' : '';
+        return `<option value="${i}" ${i === S.site ? 'selected' : ''}>${pfx}${esc(s.name)}</option>`;
+      }).join('');
+      return `<optgroup label="${esc(g)}">${opts}</optgroup>`;
+    }).join('');
   }
   const nav = $('#nav');
   if (nav) nav.innerHTML = NAV.map(([v, n]) => `<button data-act="go" data-view="${v}" class="${S.view === v || (v === 'routes' && S.view === 'route') || (v === 'map' && (S.view === 'poi' || S.view === 'share')) ? 'on' : ''}">${n}</button>`).join('');
