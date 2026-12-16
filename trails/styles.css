@@ -559,3 +559,20 @@ body[data-bg="euro"]{--bg-photo:url('./site-zhongyang.jpg')}
 .cc-main{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:100%;background:none;padding:0;gap:4px}
 .cc-actions{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:6px}
 .cc-nav{font-size:11px;color:var(--brick);text-decoration:none;border-bottom:1px dashed rgba(169,87,53,.5)}
+.tabbar{grid-template-columns:repeat(4,1fr) !important}
+.personal .p-head{display:flex;align-items:center;gap:14px}
+.p-ava{width:64px;height:64px;flex:0 0 auto;border-radius:50%;background:rgba(255,253,248,.5);border:1px solid rgba(255,255,255,.65);display:grid;place-items:center;font-family:var(--serif);font-size:22px;color:var(--ink3);overflow:hidden}
+.p-ava img{width:100%;height:100%;object-fit:cover}
+.p-who{display:flex;flex-direction:column;gap:2px}
+.p-who b{font-family:var(--serif);font-size:19px}
+.p-who small{font-size:11px;color:var(--ink3)}
+.drop.sm{min-height:52px;flex-direction:row;gap:8px;padding:10px 12px;font-size:13px;justify-content:center}
+.ph-draft img{width:100%;max-height:220px;object-fit:cover;border-radius:8px;margin-top:8px;display:block}
+.ph-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}
+.ph-item{position:relative;margin:0;border-radius:10px;overflow:hidden;background:rgba(255,253,248,.4);border:1px solid rgba(255,255,255,.55)}
+.ph-item img{width:100%;height:150px;object-fit:cover;display:block}
+.ph-item figcaption{padding:8px 10px;display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--ink2)}
+.ph-item figcaption b{font-size:12px;color:var(--ink)}
+.ph-item figcaption time{font-size:10px;color:var(--ink3)}
+.ph-del{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:13px;line-height:1;display:grid;place-items:center}
+@media(min-width:768px){.ph-grid{grid-template-columns:repeat(3,1fr)}}
