@@ -554,3 +554,4 @@ body[data-bg="euro"]{--bg-photo:url('./site-zhongyang.jpg')}
 .cc-loc{font-size:11px;color:var(--ink3)}
 .cc-hook{font-size:12px;color:var(--ink2);line-height:1.65;margin:2px 0 0;max-width:36ch}
 .cc-go{font-size:11px;color:var(--brick);margin-top:4px}
+.chip.on{background:rgba(169,87,53,.14);color:var(--brick);border-color:var(--brick);font-weight:600}
