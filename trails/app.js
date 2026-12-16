@@ -415,6 +415,19 @@ function haversine(la1, lo1, la2, lo2) {
   const a = Math.sin(dLa / 2) ** 2 + Math.cos(la1 * rad) * Math.cos(la2 * rad) * Math.sin(dLo / 2) ** 2;
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
 }
+/* ---------- 高德导航：按坐标步行导航（WGS84 由高德纠偏），无坐标则搜索 ---------- */
+function amapNav(s, poiName) {
+  const q = encodeURIComponent(poiName || s.name);
+  const c = s.coords;
+  if (c && c[0] && c[1]) {
+    return 'https://uri.amap.com/navigation?to=' + c[0] + ',' + c[1] + ',' + q +
+      '&mode=walk&policy=1&src=xiangmo&coordinate=wgs84&callnative=1';
+  }
+  return 'https://www.amap.com/search?query=' + q;
+}
+function amapView(s) {
+  return 'https://www.amap.com/search?query=' + encodeURIComponent(s.name);
+}
 function geoLocate() {
   if (!navigator.geolocation) { toast('这台设备没有定位，可在顶部手动选街区'); return; }
   toast('正在定位，找最近的街区…');
@@ -488,12 +501,14 @@ function catFiltered() {
 function catCards(list) {
   if (!list.length) return '<div class="empty">没有匹配的古镇。</div>';
   return list.map(({ s, i }) => `
-    <button class="card cat-card" data-act="pickSite" data-i="${i}">
-      <div class="cc-top"><span class="cc-tag">${esc(s.tag)}</span><b>${esc(s.name)}</b></div>
-      <small class="cc-loc">${esc((s.province || '') + ' · ' + (s.city || ''))}</small>
-      <p class="cc-hook">${esc(s.hook || '')}</p>
-      <span class="cc-go">去听 ›</span>
-    </button>`).join('');
+    <div class="card cat-card">
+      <button class="cc-main" data-act="pickSite" data-i="${i}">
+        <div class="cc-top"><span class="cc-tag">${esc(s.tag)}</span><b>${esc(s.name)}</b></div>
+        <small class="cc-loc">${esc((s.province || '') + ' · ' + (s.city || ''))}</small>
+        <p class="cc-hook">${esc(s.hook || '')}</p>
+      </button>
+      <div class="cc-actions"><span class="cc-go" data-act="pickSite" data-i="${i}">去听 ›</span><a class="cc-nav" href="${amapNav(s)}" target="_blank" rel="noopener">高德导航 ↗</a></div>
+    </div>`).join('');
 }
 function vCatalog() {
   const list = catFiltered();
@@ -550,9 +565,12 @@ function vMap() {
     </div>
 
     <div class="card">
-      <div style="display:flex;align-items:baseline;justify-content:space-between">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap">
         <p class="label" style="margin:0">附近讲解点 · ${list.length}</p>
-        <button class="btn sm ghost" data-act="locate">📍 定位并切换街区</button>
+        <span class="nav-actions">
+          <a class="btn sm ghost" href="${amapNav(st)}" target="_blank" rel="noopener">🧭 高德导航</a>
+          <button class="btn sm ghost" data-act="locate">📍 定位并切换街区</button>
+        </span>
       </div>
       ${list.length ? list.map(p => `
         <div class="row">
@@ -662,6 +680,7 @@ function vPoi() {
       <button class="btn ghost" data-act="go" data-view="recognize">📷 拍照识别</button>
       <button class="btn ghost" data-act="askPoi" data-id="${p.id}">❓ 问一问</button>
     </div>
+    <a class="btn wide" href="${amapNav(st, p.name)}" target="_blank" rel="noopener" style="margin-bottom:8px">🧭 高德导航到「${esc(p.name)}」</a>
     <button class="btn wide" data-act="checkin" data-id="${p.id}">到达了，记一笔</button>
     <button class="btn ghost wide" data-act="shareThis" data-id="${p.id}" style="margin-top:8px">↗ 把这讲解分享给朋友</button>
 
