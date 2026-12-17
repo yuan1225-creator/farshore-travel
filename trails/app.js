@@ -10793,7 +10793,7 @@ function parseHash() {
   S.sharePoi = null;
   S.poiId = parts[1] || null;
   S.routeId = parts[1] || null;
-  if (!['map', 'poi', 'routes', 'route', 'mine', 'qa', 'recognize', 'about', 'personal'].includes(S.view)) S.view = 'map';
+  if (!['map', 'map3d', 'poi', 'routes', 'route', 'mine', 'qa', 'recognize', 'about', 'personal'].includes(S.view)) S.view = 'map';
   if (S.view === 'poi' && !poi(S.poiId)) S.view = 'map';
   if (S.view === 'route' && !route(S.routeId)) S.view = 'routes';
 }
@@ -10851,19 +10851,20 @@ function render() {
     }).join('');
   }
   const nav = $('#nav');
-  if (nav) nav.innerHTML = NAV.map(([v, n]) => `<button data-act="go" data-view="${v}" class="${S.view === v || (v === 'routes' && S.view === 'route') || (v === 'map' && (S.view === 'poi' || S.view === 'share')) ? 'on' : ''}">${n}</button>`).join('');
+  if (nav) nav.innerHTML = NAV.map(([v, n]) => `<button data-act="go" data-view="${v}" class="${S.view === v || (v === 'routes' && S.view === 'route') || (v === 'map' && (S.view === 'poi' || S.view === 'share' || S.view === 'map3d')) ? 'on' : ''}">${n}</button>`).join('');
   document.querySelectorAll('.tab').forEach(t => {
     const v = t.dataset.view;
-    const on = v === S.view || (v === 'routes' && S.view === 'route') || (v === 'map' && (S.view === 'poi' || S.view === 'share'));
+    const on = v === S.view || (v === 'routes' && S.view === 'route') || (v === 'map' && (S.view === 'poi' || S.view === 'share' || S.view === 'map3d'));
     t.classList.toggle('on', on);
   });
   updateSide();
   const main = $('#main');
   main.innerHTML = ({
-    map: vMap, poi: vPoi, routes: vRoutes, route: vRoute, share: vShare, personal: vPersonal,
+    map: vMap, map3d: vMap3D, poi: vPoi, routes: vRoutes, route: vRoute, share: vShare, personal: vPersonal,
     mine: vMine, qa: vQa, recognize: vRecognize, about: vAbout
   }[S.view] || vMap)();
   fitMaps();
+  if (S.view === 'map3d') initMap3D(); else disposeMap3D();
 }
 
 function fitMaps() {
@@ -11041,6 +11042,7 @@ function vMap() {
   return `<div class="wrap">
     <p class="kicker">MAP · 街区导览</p>
     <h1>${esc(st.name)}</h1>
+    <p style="margin:2px 0 10px"><button class="btn sm" data-act="map3d">🧭 3D 漫游</button></p>
     <p class="lead">${esc(seasonLead())}</p>
 
     <div class="card" style="padding:10px">
@@ -11132,6 +11134,178 @@ function mapSVG(st) {
     }).join('')}
     </g>
   </svg>`;
+}
+
+/* ===== 3D 漫游（示意级重建：地形起伏 + 抽象楼体 + 自由移动）===== */
+window.M3D = null;
+function vMap3D() {
+  const st = site();
+  return `<div class="wrap">
+    <p class="kicker">MAP 3D · 街区漫游</p>
+    <h1>${esc(st.name)}</h1>
+    <p class="lead">示意级 3D 重建：拖动旋转、滚轮缩放、WASD / 方向键平移；点击讲解点可进入。</p>
+    <div class="card" style="padding:10px">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+        <button class="btn sm" data-act="map2d">← 返回 2D 平面图</button>
+        <button class="btn sm ghost" data-act="map3dreset">复位视角</button>
+        <span class="muted" id="m3dTip" style="font-size:12px">加载 3D 中…</span>
+      </div>
+      <div id="scene3d" style="position:relative;width:100%;height:62vh;min-height:360px;border-radius:8px;overflow:hidden;background:#dfe7ee"></div>
+      <div class="map-legend" style="margin-top:8px">
+        <span><i class="lg-route"></i>主巷</span><span><i class="lg-building"></i>建筑</span><span><i class="lg-poi"></i>讲解点</span>
+        <em class="lg-hint">拖动旋转 · 滚轮缩放 · WASD/方向键平移</em>
+      </div>
+    </div>
+  </div>`;
+}
+function disposeMap3D() {
+  const m = window.M3D;
+  if (m && m.raf) cancelAnimationFrame(m.raf);
+  window.M3D = null;
+}
+function initMap3D() {
+  const host = document.getElementById('scene3d');
+  const tip = document.getElementById('m3dTip');
+  if (!host) return;
+  disposeMap3D();
+  if (!window.THREE) { if (tip) tip.textContent = '3D 组件未加载，请返回 2D 平面图'; return; }
+  const T = window.THREE;
+  const st = site();
+  const W = host.clientWidth || 720, H = host.clientHeight || 420;
+  const renderer = new T.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(W, H);
+  host.innerHTML = '';
+  host.appendChild(renderer.domElement);
+  const scene = new T.Scene();
+  scene.background = new T.Color(0xdfe7ee);
+  scene.fog = new T.Fog(0xdfe7ee, 55, 140);
+  const camera = new T.PerspectiveCamera(52, W / H, 0.1, 1000);
+  scene.add(new T.AmbientLight(0xffffff, 0.72));
+  const dir = new T.DirectionalLight(0xfff1dd, 0.85); dir.position.set(30, 60, 20); scene.add(dir);
+  scene.add(new T.HemisphereLight(0xffffff, 0x8a8066, 0.45));
+  const SX = 0.09, CX = 200, CY = 120;
+  const wx = (x) => (x - CX) * SX, wz = (y) => (y - CY) * SX;
+  // 地形（起伏地面）
+  const geo = new T.PlaneGeometry(400 * SX, 240 * SX, 48, 30);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    const h = Math.sin(x * 0.35) * 0.35 + Math.cos(z * 0.5) * 0.28 + Math.sin((x + z) * 0.6) * 0.12;
+    pos.setY(i, h);
+  }
+  geo.computeVertexNormals();
+  scene.add(new T.Mesh(geo, new T.MeshStandardMaterial({ color: 0xb7c4a0, roughness: 1, metalness: 0 })));
+  // 主巷 / 支巷（贴地条带）
+  function lane(x1, y1, x2, y2, wpx) {
+    const dx = wx(x2) - wx(x1), dz = wz(y2) - wz(y1), len = Math.hypot(dx, dz);
+    const g = new T.PlaneGeometry(len, wpx * SX); g.rotateX(-Math.PI / 2);
+    const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: 0xa9a293, roughness: 1 }));
+    m.position.set((wx(x1) + wx(x2)) / 2, 0.06, (wz(y1) + wz(y2)) / 2);
+    m.rotation.y = -Math.atan2(dz, dx);
+    scene.add(m);
+  }
+  lane(-10, 86, 410, 80, 18); lane(-10, 172, 410, 166, 15); lane(150, -10, 150, 250, 14);
+  // 建筑（抽象楼体，复用示意图色块布局）
+  const Q = [0xdfb9a6, 0xb9c9b0, 0xe3d3a0, 0xcdc2e0, 0xcbb99c];
+  const buildings = [[26, 20, 70, 46], [186, 16, 58, 50], [286, 20, 72, 44], [24, 104, 66, 48], [196, 108, 56, 44], [290, 104, 76, 46], [30, 188, 70, 38]];
+  buildings.forEach((b, i) => {
+    const x = b[0], y = b[1], w = b[2], h = b[3];
+    const bh = 1.4 + (i % 4) * 0.8 + ((i * 37) % 10) / 10;
+    const m = new T.Mesh(new T.BoxGeometry(w * SX * 0.92, bh, h * SX * 0.92),
+      new T.MeshStandardMaterial({ color: Q[i % Q.length], roughness: 0.9 }));
+    m.position.set(wx(x + w / 2), bh / 2, wz(y + h / 2));
+    scene.add(m);
+  });
+  // POI 立柱 + 文字
+  const positions = [[92, 158], [150, 206], [330, 128], [205, 96], [322, 160], [118, 54]];
+  const pois = st.pois.slice(0, 6);
+  const hit = [];
+  function makeLabel(text) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = 'rgba(255,255,255,0.86)'; ctx.fillRect(0, 0, 256, 64);
+    ctx.fillStyle = '#3b3027'; ctx.font = 'bold 30px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text.length > 12 ? text.slice(0, 12) + '…' : text, 128, 34);
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false }));
+    sp.scale.set(3.6, 0.9, 1);
+    return sp;
+  }
+  pois.forEach((p, i) => {
+    const xy = positions[i] || [80 + i * 40, 120];
+    const col = new T.Color(p.color || '#a95735').getHex();
+    const pole = new T.Mesh(new T.CylinderGeometry(0.08, 0.08, 2.2, 8), new T.MeshStandardMaterial({ color: col }));
+    pole.position.set(wx(xy[0]), 1.1, wz(xy[1])); scene.add(pole);
+    const ball = new T.Mesh(new T.SphereGeometry(0.34, 16, 12), new T.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.25 }));
+    ball.position.set(wx(xy[0]), 2.35, wz(xy[1])); ball.userData.poiId = p.id; scene.add(ball); hit.push(ball);
+    const lb = makeLabel(p.name); lb.position.set(wx(xy[0]), 3.1, wz(xy[1])); scene.add(lb);
+  });
+  // 相机控制（轨道 + 平移 + 键盘）
+  const cam = { theta: 0.9, phi: 0.92, r: 34, tx: 0, ty: 1.2, tz: 0 };
+  function reset() { cam.theta = 0.9; cam.phi = 0.92; cam.r = 34; cam.tx = 0; cam.ty = 1.2; cam.tz = 0; applyCam(); }
+  function applyCam() {
+    const sp = Math.sin(cam.phi), cp = Math.cos(cam.phi);
+    camera.position.set(cam.tx + cam.r * sp * Math.sin(cam.theta), cam.ty + cam.r * cp + 4, cam.tz + cam.r * sp * Math.cos(cam.theta));
+    camera.lookAt(cam.tx, cam.ty, cam.tz);
+  }
+  applyCam();
+  const cv = renderer.domElement;
+  let drag = false, panM = false, lx = 0, ly = 0;
+  cv.addEventListener('mousedown', (e) => { drag = true; panM = (e.button === 2 || e.shiftKey); lx = e.clientX; ly = e.clientY; });
+  window.addEventListener('mouseup', () => { drag = false; panM = false; });
+  cv.addEventListener('mousemove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
+    if (panM) {
+      const f = cam.r * 0.0016;
+      cam.tx -= dx * f * Math.cos(cam.theta); cam.tz += dx * f * Math.sin(cam.theta); cam.ty += dy * f * 4;
+    } else {
+      cam.theta -= dx * 0.008; cam.phi = Math.max(0.25, Math.min(1.45, cam.phi - dy * 0.006));
+    }
+    applyCam();
+  });
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); cam.r = Math.max(10, Math.min(90, cam.r + e.deltaY * 0.03)); applyCam(); }, { passive: false });
+  cv.addEventListener('contextmenu', (e) => e.preventDefault());
+  const keys = {};
+  function onKey(e, down) {
+    if (!window.M3D) return;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd'].indexOf(e.key) < 0) return;
+    keys[e.key] = down; if (down) e.preventDefault();
+  }
+  window.addEventListener('keydown', (e) => onKey(e, true));
+  window.addEventListener('keyup', (e) => onKey(e, false));
+  function moveStep() {
+    const f = 0.5; let mx = 0, mz = 0;
+    if (keys['ArrowUp'] || keys['w']) mz -= f;
+    if (keys['ArrowDown'] || keys['s']) mz += f;
+    if (keys['ArrowLeft'] || keys['a']) mx -= f;
+    if (keys['ArrowRight'] || keys['d']) mx += f;
+    if (mx || mz) { cam.tx += mx; cam.tz += mz; applyCam(); }
+  }
+  // 点击拾取讲解点
+  const ray = new T.Raycaster(), ndc = new T.Vector2();
+  let downX = 0, downY = 0;
+  cv.addEventListener('pointerdown', (e) => { downX = e.clientX; downY = e.clientY; });
+  cv.addEventListener('click', (e) => {
+    if (Math.abs(e.clientX - downX) + Math.abs(e.clientY - downY) > 6) return;
+    const rect = cv.getBoundingClientRect();
+    ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    ray.setFromCamera(ndc, camera);
+    const its = ray.intersectObjects(hit, false);
+    if (its.length && its[0].object.userData.poiId) go('poi', its[0].object.userData.poiId);
+  });
+  function onResize() { const w = host.clientWidth || W, h = host.clientHeight || H; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  window.addEventListener('resize', onResize);
+  const M = { raf: 0, reset: reset, dispose: disposeMap3D };
+  window.M3D = M;
+  if (tip) tip.textContent = '3D 就绪 · 拖动旋转 / 滚轮缩放 / WASD 平移，点讲解点可进入';
+  (function loop() {
+    if (window.M3D !== M) return;
+    moveStep(); renderer.render(scene, camera);
+    M.raf = requestAnimationFrame(loop);
+  })();
 }
 
 /* ===== 讲解点详情 ===== */
@@ -11570,6 +11744,9 @@ document.addEventListener('click', e => {
   const act = el.dataset.act, id = el.dataset.id, view = el.dataset.view;
   switch (act) {
     case 'go': go(view); break;
+    case 'map3d': S.view = 'map3d'; render(); break;
+    case 'map2d': S.view = 'map'; render(); break;
+    case 'map3dreset': if (window.M3D) window.M3D.reset(); break;
     case 'poi': {
       const p = poi(id);
       if (p) record('景点', '查看「' + p.name + '」', p.cat, { type: 'poi', id });
