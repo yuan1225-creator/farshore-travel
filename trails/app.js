@@ -11040,7 +11040,7 @@ function vMap() {
   const mapPois = st.pois.slice(0, 6);
   return `<div class="wrap">
     <p class="kicker">MAP · 街区导览</p>
-    <h1>今天逛哪条街</h1>
+    <h1>${esc(st.name)}</h1>
     <p class="lead">${esc(seasonLead())}</p>
 
     <div class="card" style="padding:10px">
