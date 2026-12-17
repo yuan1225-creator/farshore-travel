@@ -10648,7 +10648,7 @@ const LS = {
   flows: 'xm3.flows', favs: 'xm3.favs', logged: 'xm3.logged', site: 'xm3.site', nick: 'xm3.nick', splash: 'xm3.splash', splashVer: 'xm3.splashVer', season: 'xm3.season', weather: 'xm3.weather', photos: 'xm3.photos', avatar: 'xm3.avatar'
 };
 const S = {
-  site: 0, view: 'map', poiId: null, routeId: null, sharePoi: null, season: '', weather: '',
+  site: 0, view: 'map', mapMode: '3d', poiId: null, routeId: null, sharePoi: null, season: '', weather: '',
   search: '', cat: '全部', flowFilter: '全部',
   favs: [], flows: [], logged: false, nick: '女嘉宾',
   photos: [], avatar: '', photoDraft: '',
@@ -10864,7 +10864,7 @@ function render() {
     mine: vMine, qa: vQa, recognize: vRecognize, about: vAbout
   }[S.view] || vMap)();
   fitMaps();
-  if (S.view === 'map3d') initMap3D(); else disposeMap3D();
+  if (S.view === 'map' && S.mapMode === '3d') { if (initMap3D('qmap3d') === false) { S.mapMode = '2d'; render(); } } else disposeMap3D();
 }
 
 function fitMaps() {
@@ -11042,7 +11042,6 @@ function vMap() {
   return `<div class="wrap">
     <p class="kicker">MAP · 街区导览</p>
     <h1>${esc(st.name)}</h1>
-    <p style="margin:2px 0 10px"><button class="btn sm" data-act="map3d">🧭 3D 漫游</button></p>
     <p class="lead">${esc(seasonLead())}</p>
 
     <div class="card" style="padding:10px">
@@ -11050,14 +11049,11 @@ function vMap() {
         <span style="font-size:14px">🔍</span>
         <input id="mapSearch" data-act="search" value="${esc(S.search)}" placeholder="搜索讲解点 / 路线 / 关键词" style="flex:1;height:38px">
       </label>
-      <div class="qmap">
-        <div class="badge">${st.pois.length} 处讲解 · ${esc(st.tag)}</div>
-        <div class="map-zoom">
-          <button data-act="zoomIn" aria-label="放大">＋</button>
-          <button data-act="zoomOut" aria-label="缩小">－</button>
-          <button data-act="zoomReset" aria-label="复位">⟳</button>
+      <div class="qmap"${S.mapMode === '3d' ? ' style="height:48vh;min-height:320px"' : ''}>
+        <div class="badge" style="z-index:5">${st.pois.length} 处讲解 · ${esc(st.tag)}
+          <button data-act="maptoggle" style="margin-left:6px;border:1px solid var(--line);background:var(--paper);border-radius:4px;padding:1px 7px;font-size:11px;cursor:pointer;color:var(--ink)">${S.mapMode === '3d' ? '切到 2D' : '切到 3D'}</button>
         </div>
-        ${mapSVG(st)}
+        ${S.mapMode === '3d' ? '<div id="qmap3d" style="position:absolute;inset:0"></div>' : '<div class="map-zoom"><button data-act="zoomIn" aria-label="放大">＋</button><button data-act="zoomOut" aria-label="缩小">－</button><button data-act="zoomReset" aria-label="复位">⟳</button></div>' + mapSVG(st)}
       </div>
       <div class="map-legend">
         <span><i class="lg-route"></i>主巷</span>
@@ -11163,16 +11159,18 @@ function disposeMap3D() {
   if (m && m.raf) cancelAnimationFrame(m.raf);
   window.M3D = null;
 }
-function initMap3D() {
-  const host = document.getElementById('scene3d');
+function initMap3D(hostId) {
+  const host = document.getElementById(hostId || 'scene3d');
   const tip = document.getElementById('m3dTip');
-  if (!host) return;
+  if (!host) return false;
   disposeMap3D();
-  if (!window.THREE) { if (tip) tip.textContent = '3D 组件未加载，请返回 2D 平面图'; return; }
+  if (!window.THREE) { if (tip) tip.textContent = '3D 组件未加载，请返回 2D 平面图'; return false; }
   const T = window.THREE;
   const st = site();
   const W = host.clientWidth || 720, H = host.clientHeight || 420;
-  const renderer = new T.WebGLRenderer({ antialias: true });
+  let renderer;
+  try { renderer = new T.WebGLRenderer({ antialias: true }); }
+  catch (err) { if (tip) tip.textContent = '当前浏览器不支持 WebGL，已回退 2D'; return false; }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(W, H);
   host.innerHTML = '';
@@ -11306,6 +11304,7 @@ function initMap3D() {
     moveStep(); renderer.render(scene, camera);
     M.raf = requestAnimationFrame(loop);
   })();
+  return true;
 }
 
 /* ===== 讲解点详情 ===== */
@@ -11744,6 +11743,7 @@ document.addEventListener('click', e => {
   const act = el.dataset.act, id = el.dataset.id, view = el.dataset.view;
   switch (act) {
     case 'go': go(view); break;
+    case 'maptoggle': S.mapMode = (S.mapMode === '3d' ? '2d' : '3d'); render(); break;
     case 'map3d': S.view = 'map3d'; render(); break;
     case 'map2d': S.view = 'map'; render(); break;
     case 'map3dreset': if (window.M3D) window.M3D.reset(); break;
