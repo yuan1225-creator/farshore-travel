@@ -11991,3 +11991,59 @@ if (!S.flows.length) {
   updateSide();
 }
 showSplash();
+
+/* ===== 街区搜索：按 省 / 市 / 区 / 景点名 过滤并定位 ===== */
+function initSiteSearch() {
+  const inp = $('#siteSearch');
+  const box = $('#siteResults');
+  if (!inp || !box) return;
+  const cmpn = (a, b) => String(a || '').localeCompare(String(b || ''), 'zh-Hans-CN');
+  function renderList(kw) {
+    kw = (kw || '').trim();
+    const norm = (t) => String(t || '').replace(/[省市区县]/g, '');
+    const rows = [];
+    SITES.forEach((s, i) => {
+      const a = addrOf(s);
+      const parts = [s.name, a.prov, a.shi, a.qu, a.xiang].filter(Boolean);
+      const hay = parts.join(' ');
+      if (!kw || hay.indexOf(kw) >= 0 || norm(hay).indexOf(norm(kw)) >= 0) rows.push({ s, i, a });
+    });
+    rows.sort((x, y) =>
+      cmpn(x.a.prov, y.a.prov) || cmpn(x.a.shi, y.a.shi) ||
+      cmpn(x.a.qu, y.a.qu) || cmpn(x.a.xiang, y.a.xiang) ||
+      cmpn(x.s.name, y.s.name));
+    if (!rows.length) {
+      box.innerHTML = '<div class="empty">未找到匹配的省 / 市 / 区 / 景点</div>';
+    } else {
+      box.innerHTML = rows.slice(0, 200).map(({ s, i, a }) => {
+        const loc = [a.prov, a.shi, a.qu, a.xiang].filter(Boolean).join(' · ');
+        return '<div class="it" data-i="' + i + '"><b>' + esc(s.name) + '</b>' +
+          '<span class="loc">' + esc(loc) + '</span></div>';
+      }).join('');
+    }
+    box.hidden = false;
+  }
+  function pick(i) {
+    S.site = i; save(); applySeason();
+    record('出行', '抵达 ' + site().name, site().city + ' · ' + site().area, null);
+    if (S.view === 'poi' || S.view === 'route') S.view = 'map';
+    parseHash(); render();
+    box.hidden = true; inp.value = ''; inp.blur();
+  }
+  inp.addEventListener('input', () => renderList(inp.value));
+  inp.addEventListener('focus', () => renderList(inp.value));
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const first = box.querySelector('.it');
+      if (first) pick(parseInt(first.dataset.i, 10));
+    } else if (e.key === 'Escape') {
+      box.hidden = true; inp.blur();
+    }
+  });
+  box.addEventListener('click', (e) => {
+    const it = e.target.closest('.it');
+    if (it) pick(parseInt(it.dataset.i, 10));
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.site')) box.hidden = true; });
+}
+initSiteSearch();
