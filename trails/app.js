@@ -11139,7 +11139,7 @@ function vMap3D() {
   return `<div class="wrap">
     <p class="kicker">MAP 3D · 街区漫游</p>
     <h1>${esc(st.name)}</h1>
-    <p class="lead">示意级 3D 重建：拖动旋转、方向按钮旋转视角、滚轮缩放、WASD / 方向键平移；点击讲解点可进入。</p>
+    <p class="lead">写实风格 3D 街区：拖动旋转、方向按钮旋转视角、滚轮缩放、WASD / 方向键平移；点击讲解点可进入。</p>
     <div class="card" style="padding:10px">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
         <button class="btn sm" data-act="map2d">← 返回 2D 平面图</button>
@@ -11175,7 +11175,7 @@ function initMap3D(hostId) {
   renderer.setSize(W, H);
   host.innerHTML = '';
   host.appendChild(renderer.domElement);
-  // 3D 地图方向按钮（上下左右平移）
+  // 3D 地图方向按钮（上下左右旋转视角）
   const padEl = document.createElement('div');
   padEl.className = 'm3d-pad';
   padEl.setAttribute('aria-label', '3D 地图方向控制');
@@ -11186,45 +11186,80 @@ function initMap3D(hostId) {
     '<button type="button" class="m3d-pad-btn down" data-dir="down" aria-label="向下旋转视角">▼</button>';
   host.appendChild(padEl);
   const scene = new T.Scene();
-  scene.background = new T.Color(0xdfe7ee);
-  scene.fog = new T.Fog(0xdfe7ee, 55, 140);
+  scene.background = new T.Color(0x7d93a6);
+  scene.fog = new T.Fog(0x7d93a6, 50, 150);
   const camera = new T.PerspectiveCamera(52, W / H, 0.1, 1000);
-  scene.add(new T.AmbientLight(0xffffff, 0.72));
-  const dir = new T.DirectionalLight(0xfff1dd, 0.85); dir.position.set(30, 60, 20); scene.add(dir);
-  scene.add(new T.HemisphereLight(0xffffff, 0x8a8066, 0.45));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  scene.add(new T.AmbientLight(0xffffff, 0.32));
+  const dir = new T.DirectionalLight(0xffe6c8, 0.95);
+  dir.position.set(28, 46, 18);
+  dir.castShadow = true;
+  dir.shadow.mapSize.set(1024, 1024);
+  dir.shadow.camera.left = -30; dir.shadow.camera.right = 30;
+  dir.shadow.camera.top = 24; dir.shadow.camera.bottom = -24;
+  dir.shadow.camera.near = 5; dir.shadow.camera.far = 120;
+  dir.shadow.bias = -0.0005;
+  scene.add(dir);
+  scene.add(new T.HemisphereLight(0xbcd2e6, 0x4a4332, 0.32));
+  const fill = new T.DirectionalLight(0x9bb8d4, 0.22);
+  fill.position.set(-24, 18, -20); scene.add(fill);
   const SX = 0.09, CX = 200, CY = 120;
   const wx = (x) => (x - CX) * SX, wz = (y) => (y - CY) * SX;
   // 地形（起伏地面）
   const geo = new T.PlaneGeometry(400 * SX, 240 * SX, 48, 30);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
+  const vColors = [];
+  const gLo = new T.Color(0x5d6b4d), gHi = new T.Color(0x7b8768);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     const h = Math.sin(x * 0.35) * 0.35 + Math.cos(z * 0.5) * 0.28 + Math.sin((x + z) * 0.6) * 0.12;
     pos.setY(i, h);
+    const t = (Math.sin(x * 0.7) + Math.cos(z * 0.55) + 2) / 4;
+    const c = gLo.clone().lerp(gHi, t);
+    vColors.push(c.r, c.g, c.b);
   }
+  geo.setAttribute('color', new T.Float32BufferAttribute(vColors, 3));
   geo.computeVertexNormals();
-  scene.add(new T.Mesh(geo, new T.MeshStandardMaterial({ color: 0xb7c4a0, roughness: 1, metalness: 0 })));
+  const ground = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }));
+  ground.receiveShadow = true;
+  scene.add(ground);
   // 主巷 / 支巷（贴地条带）
   function lane(x1, y1, x2, y2, wpx) {
     const dx = wx(x2) - wx(x1), dz = wz(y2) - wz(y1), len = Math.hypot(dx, dz);
     const g = new T.PlaneGeometry(len, wpx * SX); g.rotateX(-Math.PI / 2);
-    const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: 0xa9a293, roughness: 1 }));
+    const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: 0x5d574c, roughness: 1 }));
     m.position.set((wx(x1) + wx(x2)) / 2, 0.06, (wz(y1) + wz(y2)) / 2);
     m.rotation.y = -Math.atan2(dz, dx);
+    m.receiveShadow = true;
     scene.add(m);
   }
   lane(-10, 86, 410, 80, 18); lane(-10, 172, 410, 166, 15); lane(150, -10, 150, 250, 14);
   // 建筑（抽象楼体，复用示意图色块布局）
-  const Q = [0xdfb9a6, 0xb9c9b0, 0xe3d3a0, 0xcdc2e0, 0xcbb99c];
+  const Q = [0x9a5e46, 0x5c7358, 0xb18a4d, 0x6c6076, 0x85674c, 0x7a4f3f];
+  const ROOF = [0x4a3229, 0x2f4134, 0x58452c, 0x3a3447, 0x45382c, 0x3d2b24];
   const buildings = [[26, 20, 70, 46], [186, 16, 58, 50], [286, 20, 72, 44], [24, 104, 66, 48], [196, 108, 56, 44], [290, 104, 76, 46], [30, 188, 70, 38]];
   buildings.forEach((b, i) => {
     const x = b[0], y = b[1], w = b[2], h = b[3];
     const bh = 1.4 + (i % 4) * 0.8 + ((i * 37) % 10) / 10;
-    const m = new T.Mesh(new T.BoxGeometry(w * SX * 0.92, bh, h * SX * 0.92),
-      new T.MeshStandardMaterial({ color: Q[i % Q.length], roughness: 0.9 }));
+    const bw = w * SX * 0.92, bd = h * SX * 0.92;
+    const m = new T.Mesh(new T.BoxGeometry(bw, bh, bd),
+      new T.MeshStandardMaterial({ color: Q[i % Q.length], roughness: 0.85 }));
     m.position.set(wx(x + w / 2), bh / 2, wz(y + h / 2));
+    m.castShadow = true; m.receiveShadow = true;
     scene.add(m);
+    const roof = new T.Mesh(new T.BoxGeometry(bw * 1.07, 0.16, bd * 1.07),
+      new T.MeshStandardMaterial({ color: ROOF[i % ROOF.length], roughness: 0.9 }));
+    roof.position.set(m.position.x, bh + 0.08, m.position.z);
+    roof.castShadow = true; roof.receiveShadow = true;
+    scene.add(roof);
+    const windowMat = new T.MeshStandardMaterial({ color: 0x24312e, roughness: 0.6 });
+    for (let r = 0; r < 2; r++) {
+      const win = new T.Mesh(new T.BoxGeometry(bw * 0.66, 0.12, 0.05), windowMat);
+      win.position.set(m.position.x, bh * (0.42 + r * 0.26), m.position.z + bd / 2 + 0.03);
+      scene.add(win);
+    }
   });
   // POI 立柱 + 文字
   const positions = [[92, 158], [150, 206], [330, 128], [205, 96], [322, 160], [118, 54]];
@@ -11233,8 +11268,9 @@ function initMap3D(hostId) {
   function makeLabel(text) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 64;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = 'rgba(255,255,255,0.86)'; ctx.fillRect(0, 0, 256, 64);
-    ctx.fillStyle = '#3b3027'; ctx.font = 'bold 30px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(30,38,33,0.88)'; ctx.fillRect(0, 0, 256, 64);
+    ctx.strokeStyle = 'rgba(247,241,230,0.42)'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, 254, 62);
+    ctx.fillStyle = '#f7f1e6'; ctx.font = 'bold 30px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(text.length > 12 ? text.slice(0, 12) + '…' : text, 128, 34);
     const sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false }));
     sp.scale.set(3.6, 0.9, 1);
@@ -11243,9 +11279,9 @@ function initMap3D(hostId) {
   pois.forEach((p, i) => {
     const xy = positions[i] || [80 + i * 40, 120];
     const col = new T.Color(p.color || '#a95735').getHex();
-    const pole = new T.Mesh(new T.CylinderGeometry(0.08, 0.08, 2.2, 8), new T.MeshStandardMaterial({ color: col }));
+    const pole = new T.Mesh(new T.CylinderGeometry(0.08, 0.08, 2.2, 8), new T.MeshStandardMaterial({ color: 0x3d4842, roughness: 0.6, metalness: 0.25 }));
     pole.position.set(wx(xy[0]), 1.1, wz(xy[1])); scene.add(pole);
-    const ball = new T.Mesh(new T.SphereGeometry(0.34, 16, 12), new T.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.25 }));
+    const ball = new T.Mesh(new T.SphereGeometry(0.34, 16, 12), new T.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.12 }));
     ball.position.set(wx(xy[0]), 2.35, wz(xy[1])); ball.userData.poiId = p.id; scene.add(ball); hit.push(ball);
     const lb = makeLabel(p.name); lb.position.set(wx(xy[0]), 3.1, wz(xy[1])); scene.add(lb);
   });
