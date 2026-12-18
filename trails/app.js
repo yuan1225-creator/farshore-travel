@@ -11139,7 +11139,7 @@ function vMap3D() {
   return `<div class="wrap">
     <p class="kicker">MAP 3D · 街区漫游</p>
     <h1>${esc(st.name)}</h1>
-    <p class="lead">示意级 3D 重建：拖动旋转、滚轮缩放、方向按钮 / WASD / 方向键平移；点击讲解点可进入。</p>
+    <p class="lead">示意级 3D 重建：拖动旋转、方向按钮旋转视角、滚轮缩放、WASD / 方向键平移；点击讲解点可进入。</p>
     <div class="card" style="padding:10px">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
         <button class="btn sm" data-act="map2d">← 返回 2D 平面图</button>
@@ -11149,7 +11149,7 @@ function vMap3D() {
       <div id="scene3d" style="position:relative;width:100%;height:62vh;min-height:360px;border-radius:8px;overflow:hidden;background:#dfe7ee"></div>
       <div class="map-legend" style="margin-top:8px">
         <span><i class="lg-route"></i>主巷</span><span><i class="lg-building"></i>建筑</span><span><i class="lg-poi"></i>讲解点</span>
-        <em class="lg-hint">拖动旋转 · 滚轮缩放 · 方向按钮 / WASD / 方向键平移</em>
+        <em class="lg-hint">拖动旋转 · 方向按钮旋转视角 · 滚轮缩放 · WASD/方向键平移</em>
       </div>
     </div>
   </div>`;
@@ -11179,11 +11179,11 @@ function initMap3D(hostId) {
   const padEl = document.createElement('div');
   padEl.className = 'm3d-pad';
   padEl.setAttribute('aria-label', '3D 地图方向控制');
-  padEl.innerHTML = '<button type="button" class="m3d-pad-btn up" data-dir="up" aria-label="向前移动地图">▲</button>' +
-    '<button type="button" class="m3d-pad-btn left" data-dir="left" aria-label="向左移动地图">◀</button>' +
+  padEl.innerHTML = '<button type="button" class="m3d-pad-btn up" data-dir="up" aria-label="向上旋转视角">▲</button>' +
+    '<button type="button" class="m3d-pad-btn left" data-dir="left" aria-label="向左旋转视角">◀</button>' +
     '<span class="m3d-pad-dot" aria-hidden="true"></span>' +
-    '<button type="button" class="m3d-pad-btn right" data-dir="right" aria-label="向右移动地图">▶</button>' +
-    '<button type="button" class="m3d-pad-btn down" data-dir="down" aria-label="向后移动地图">▼</button>';
+    '<button type="button" class="m3d-pad-btn right" data-dir="right" aria-label="向右旋转视角">▶</button>' +
+    '<button type="button" class="m3d-pad-btn down" data-dir="down" aria-label="向下旋转视角">▼</button>';
   host.appendChild(padEl);
   const scene = new T.Scene();
   scene.background = new T.Color(0xdfe7ee);
@@ -11310,18 +11310,26 @@ function initMap3D(hostId) {
     btn.addEventListener('contextmenu', (e) => e.preventDefault());
   });
   function moveStep() {
+    // 方向按钮：持续旋转视角（左右绕场景转，上下调俯仰）
+    const px = Number(padEl.dataset.x || 0), py = Number(padEl.dataset.y || 0);
+    if (px || py) {
+      cam.theta -= px * 0.02;
+      cam.phi = Math.max(0.25, Math.min(1.45, cam.phi - py * 0.012));
+    }
+    // 键盘：跟随视角的平移
     let sx = 0, sy = 0;
     if (keys['ArrowUp'] || keys['w']) sy -= 1;
     if (keys['ArrowDown'] || keys['s']) sy += 1;
     if (keys['ArrowLeft'] || keys['a']) sx -= 1;
     if (keys['ArrowRight'] || keys['d']) sx += 1;
-    sx += Number(padEl.dataset.x || 0);
-    sy += Number(padEl.dataset.y || 0);
-    if (!sx && !sy) return;
-    const f = 0.5, sn = Math.sin(cam.theta), cs = Math.cos(cam.theta);
-    cam.tx += (sx * cs + sy * sn) * f;
-    cam.tz += (-sx * sn + sy * cs) * f;
-    applyCam();
+    if (px || py || sx || sy) {
+      if (sx || sy) {
+        const f = 0.5, sn = Math.sin(cam.theta), cs = Math.cos(cam.theta);
+        cam.tx += (sx * cs + sy * sn) * f;
+        cam.tz += (-sx * sn + sy * cs) * f;
+      }
+      applyCam();
+    }
   }
   // 点击拾取讲解点
   const ray = new T.Raycaster(), ndc = new T.Vector2();
@@ -11340,7 +11348,7 @@ function initMap3D(hostId) {
   window.addEventListener('resize', onResize);
   const M = { raf: 0, reset: reset, dispose: disposeMap3D };
   window.M3D = M;
-  if (tip) tip.textContent = '3D 就绪 · 拖动旋转 / 滚轮缩放 / 方向按钮平移，点讲解点可进入';
+  if (tip) tip.textContent = '3D 就绪 · 方向按钮旋转 / 拖动旋转 / 滚轮缩放 / WASD 平移，点讲解点可进入';
   (function loop() {
     if (window.M3D !== M) return;
     moveStep(); renderer.render(scene, camera);
