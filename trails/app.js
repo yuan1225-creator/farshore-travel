@@ -11265,15 +11265,21 @@ function initMap3D(hostId) {
   const positions = [[92, 158], [150, 206], [330, 128], [205, 96], [322, 160], [118, 54]];
   const pois = st.pois.slice(0, 6);
   const hit = [];
-  function makeLabel(text) {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  function makeLabel(text, color) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 128;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = 'rgba(30,38,33,0.88)'; ctx.fillRect(0, 0, 256, 64);
-    ctx.strokeStyle = 'rgba(247,241,230,0.42)'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, 254, 62);
-    ctx.fillStyle = '#f7f1e6'; ctx.font = 'bold 30px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text.length > 12 ? text.slice(0, 12) + '…' : text, 128, 34);
-    const sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false }));
-    sp.scale.set(3.6, 0.9, 1);
+    ctx.fillStyle = 'rgba(22,28,24,0.95)'; ctx.fillRect(0, 0, 512, 128);
+    ctx.strokeStyle = 'rgba(255,250,240,0.62)'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, 508, 124);
+    ctx.fillStyle = color || '#a95735'; ctx.fillRect(14, 26, 18, 76);
+    ctx.font = 'bold 46px "Microsoft YaHei", "PingFang SC", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+    ctx.fillStyle = '#fffaf0';
+    ctx.fillText(text.length > 12 ? text.slice(0, 12) + '…' : text, 272, 66);
+    const tex = new T.CanvasTexture(c);
+    tex.minFilter = T.LinearFilter;
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+    sp.scale.set(4.4, 1.1, 1);
     return sp;
   }
   pois.forEach((p, i) => {
@@ -11283,7 +11289,7 @@ function initMap3D(hostId) {
     pole.position.set(wx(xy[0]), 1.1, wz(xy[1])); scene.add(pole);
     const ball = new T.Mesh(new T.SphereGeometry(0.34, 16, 12), new T.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.12 }));
     ball.position.set(wx(xy[0]), 2.35, wz(xy[1])); ball.userData.poiId = p.id; scene.add(ball); hit.push(ball);
-    const lb = makeLabel(p.name); lb.position.set(wx(xy[0]), 3.1, wz(xy[1])); scene.add(lb);
+    const lb = makeLabel(p.name, p.color); lb.position.set(wx(xy[0]), 3.25, wz(xy[1])); scene.add(lb);
   });
   // 相机控制（轨道 + 平移 + 键盘）
   const cam = { theta: 0.9, phi: 0.92, r: 34, tx: 0, ty: 1.2, tz: 0 };
