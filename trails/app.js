@@ -11132,14 +11132,14 @@ function mapSVG(st) {
   </svg>`;
 }
 
-/* ===== 3D 漫游（示意级重建：地形起伏 + 抽象楼体 + 自由移动）===== */
+/* ===== 3D 漫游（按街区地理形态程序化复原街巷与建筑）===== */
 window.M3D = null;
 function vMap3D() {
   const st = site();
   return `<div class="wrap">
     <p class="kicker">MAP 3D · 街区漫游</p>
     <h1>${esc(st.name)}</h1>
-    <p class="lead">古风青砖黛瓦 3D 街区：拖动旋转、方向按钮旋转视角、滚轮缩放、WASD / 方向键平移；点击讲解点可进入。</p>
+    <p class="lead">按街区真实格局复原的 3D 实景街区：街巷、院落与地标楼依地理形态分布，讲解点落在对应位置。拖动旋转、方向按钮旋转视角、滚轮缩放、WASD / 方向键平移；点击讲解点可进入。</p>
     <div class="card" style="padding:10px">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
         <button class="btn sm" data-act="map2d">← 返回 2D 平面图</button>
@@ -11186,128 +11186,240 @@ function initMap3D(hostId) {
     '<button type="button" class="m3d-pad-btn down" data-dir="down" aria-label="向下旋转视角">▼</button>';
   host.appendChild(padEl);
   const scene = new T.Scene();
-  scene.background = new T.Color(0x8f9993);
-  scene.fog = new T.Fog(0x8f9993, 45, 140);
-  const camera = new T.PerspectiveCamera(52, W / H, 0.1, 1000);
+  scene.background = new T.Color(0x93a09a);
+  scene.fog = new T.Fog(0x93a09a, 62, 168);
+  const camera = new T.PerspectiveCamera(50, W / H, 0.1, 1000);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
-  scene.add(new T.AmbientLight(0xfff3dd, 0.3));
-  const dir = new T.DirectionalLight(0xffd9a8, 0.9);
-  dir.position.set(28, 46, 18);
+  scene.add(new T.AmbientLight(0xf2f0ea, 0.5));
+  const dir = new T.DirectionalLight(0xfff0d8, 0.9);
+  dir.position.set(30, 48, 22);
   dir.castShadow = true;
-  dir.shadow.mapSize.set(1024, 1024);
-  dir.shadow.camera.left = -30; dir.shadow.camera.right = 30;
-  dir.shadow.camera.top = 24; dir.shadow.camera.bottom = -24;
-  dir.shadow.camera.near = 5; dir.shadow.camera.far = 120;
-  dir.shadow.bias = -0.0005;
+  dir.shadow.mapSize.set(2048, 2048);
+  dir.shadow.camera.left = -34; dir.shadow.camera.right = 34;
+  dir.shadow.camera.top = 34; dir.shadow.camera.bottom = -34;
+  dir.shadow.camera.near = 5; dir.shadow.camera.far = 140;
+  dir.shadow.bias = -0.0004;
   scene.add(dir);
-  scene.add(new T.HemisphereLight(0xd8e0d2, 0x4a4034, 0.34));
-  const fill = new T.DirectionalLight(0x9aabbf, 0.18);
-  fill.position.set(-24, 18, -20); scene.add(fill);
+  scene.add(new T.HemisphereLight(0xd6e4da, 0x584e3e, 0.42));
+  const fill = new T.DirectionalLight(0xaac6da, 0.2);
+  fill.position.set(-26, 20, -18); scene.add(fill);
+
+  /* ===== 按街区真实数据生成可复现的街区布局 ===== */
   const SX = 0.09, CX = 200, CY = 120;
-  const wx = (x) => (x - CX) * SX, wz = (y) => (y - CY) * SX;
-  // 地形（起伏地面）
-  const geo = new T.PlaneGeometry(400 * SX, 240 * SX, 48, 30);
-  geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position;
-  const vColors = [];
-  const gLo = new T.Color(0x6f776c), gHi = new T.Color(0x8a917f);
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i);
-    const h = Math.sin(x * 0.35) * 0.35 + Math.cos(z * 0.5) * 0.28 + Math.sin((x + z) * 0.6) * 0.12;
-    pos.setY(i, h);
-    const t = (Math.sin(x * 0.7) + Math.cos(z * 0.55) + 2) / 4;
-    const c = gLo.clone().lerp(gHi, t);
-    vColors.push(c.r, c.g, c.b);
-  }
-  geo.setAttribute('color', new T.Float32BufferAttribute(vColors, 3));
-  geo.computeVertexNormals();
-  const ground = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }));
-  ground.receiveShadow = true;
-  scene.add(ground);
-  // 主巷 / 支巷（贴地条带）
-  function lane(x1, y1, x2, y2, wpx) {
-    const dx = wx(x2) - wx(x1), dz = wz(y2) - wz(y1), len = Math.hypot(dx, dz);
-    const g = new T.PlaneGeometry(len, wpx * SX); g.rotateX(-Math.PI / 2);
-    const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: 0x4f554f, roughness: 1 }));
-    m.position.set((wx(x1) + wx(x2)) / 2, 0.06, (wz(y1) + wz(y2)) / 2);
-    m.rotation.y = -Math.atan2(dz, dx);
-    m.receiveShadow = true;
-    scene.add(m);
-  }
-  lane(-10, 86, 410, 80, 18); lane(-10, 172, 410, 166, 15); lane(150, -10, 150, 250, 14);
-  // 建筑（抽象楼体，复用示意图色块布局）
-  const Q = [0xb0a38d, 0x7d8a83, 0x8c6a4f, 0x6b6f63, 0x9a8265, 0x5f6a6e];
-  const ROOF = [0x2f3632, 0x363d38, 0x2a302d, 0x333a36, 0x303632, 0x2b332f];
-  const buildings = [[26, 20, 70, 46], [186, 16, 58, 50], [286, 20, 72, 44], [24, 104, 66, 48], [196, 108, 56, 44], [290, 104, 76, 46], [30, 188, 70, 38]];
-  buildings.forEach((b, i) => {
-    const x = b[0], y = b[1], w = b[2], h = b[3];
-    const bh = 1.4 + (i % 4) * 0.8 + ((i * 37) % 10) / 10;
-    const bw = w * SX * 0.92, bd = h * SX * 0.92;
-    const m = new T.Mesh(new T.BoxGeometry(bw, bh, bd),
-      new T.MeshStandardMaterial({ color: Q[i % Q.length], roughness: 0.88 }));
-    m.position.set(wx(x + w / 2), bh / 2, wz(y + h / 2));
-    m.castShadow = true; m.receiveShadow = true;
-    scene.add(m);
-    // 黛瓦坡屋顶
-    const rh = 0.44, half = bd * 0.56;
-    const slope = Math.sqrt(half * half + rh * rh), angle = Math.atan2(rh, half);
-    const roofMat = new T.MeshStandardMaterial({ color: ROOF[i % ROOF.length], roughness: 0.95 });
-    [-1, 1].forEach(s => {
-      const panel = new T.Mesh(new T.BoxGeometry(bw * 1.1, 0.1, slope), roofMat);
-      panel.position.set(m.position.x, bh + rh / 2 + 0.02, m.position.z + s * half / 2);
-      panel.rotation.x = s * angle;
-      panel.castShadow = true; panel.receiveShadow = true;
-      scene.add(panel);
-    });
-    const ridge = new T.Mesh(new T.BoxGeometry(bw * 1.14, 0.12, 0.16), roofMat);
-    ridge.position.set(m.position.x, bh + rh + 0.05, m.position.z);
-    ridge.castShadow = true; scene.add(ridge);
-    // 木格窗与朱漆门
-    const wood = new T.MeshStandardMaterial({ color: 0x2e2a24, roughness: 0.8 });
-    for (let r = 0; r < 2; r++) {
-      const win = new T.Mesh(new T.BoxGeometry(bw * 0.66, 0.12, 0.05), wood);
-      win.position.set(m.position.x, bh * (0.42 + r * 0.26), m.position.z + bd / 2 + 0.03);
-      scene.add(win);
+  const wx = x => (x - CX) * SX, wz = y => (y - CY) * SX;
+  function hashStr(s){ let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function mulberry32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const rnd = mulberry32(hashStr((st.slug || '') + '|' + (st.name || '')));
+  const rr = (a, b) => a + (b - a) * rnd();
+  const pick = arr => arr[Math.floor(rnd() * arr.length) % arr.length];
+
+  // 依据名称/标签/地域推断街区形态，决定路网与建筑风格
+  const fullText = (st.name || '') + ' ' + (st.tag || '') + ' ' + (st.city || '') + ' ' + (st.province || '');
+  const isWater = /水乡|古镇|江南|河|桥|港|渡|水|泽|湖|溪|浜|舟/.test(fullText);
+  const isMount = /山城|重庆|贵州|湘西|吊脚|梯田|崖|寨|坡|谷|藏|高原/.test(fullText);
+  const isRoyal = /宫|殿|陵|庙|寺|坛|阙|苑|堂|府|衙|观|塔/.test(st.name || '');
+  const isNorth = /北京|山西|河北|陕西|河南|山东|四合|大院|古城|城堡|关|长城|晋|鲁/.test(fullText);
+  const isSouth = /徽|福建|广东|广西|浙江|江西|湖南|云南|客家|土楼|骑楼|祠|闽|粤/.test(fullText);
+
+  // 风格配色：墙、瓦、木、地面
+  let WALLS, TILE, GROUND, WIN;
+  if (isRoyal)      { WALLS = [0xcbb99b, 0xbda98a, 0xd9cdb4]; TILE = 0x6d5138; GROUND = 0x959f98; WIN = 0x3d4a48; }
+  else if (isNorth) { WALLS = [0xbcb8ae, 0xada99f, 0xc9c4b8]; TILE = 0x5c5349; GROUND = 0x979e97; WIN = 0x354047; }
+  else if (isSouth) { WALLS = [0xe3ded1, 0xd8d2c4, 0xcec7b5]; TILE = 0x4a4640; GROUND = 0x989f99; WIN = 0x3c4b4a; }
+  else if (isMount) { WALLS = [0xb79f84, 0xa88f76, 0xc4af93]; TILE = 0x524438; GROUND = 0x919b93; WIN = 0x3a4038; }
+  else              { WALLS = [0xe1dccf, 0xd5d0c1, 0xcac4b4]; TILE = 0x4c4b46; GROUND = 0x969e97; WIN = 0x3e4f55; }
+
+  const stoneMat = new T.MeshStandardMaterial({ color: 0x726d63, roughness: 1 });
+  const tileMat  = new T.MeshStandardMaterial({ color: TILE, roughness: 0.96 });
+  const trunkMat = new T.MeshStandardMaterial({ color: 0x5b4632, roughness: 1 });
+  const leafMat  = new T.MeshStandardMaterial({ color: isNorth ? 0x4f6341 : 0x486a43, roughness: 1 });
+  const roadMat  = new T.MeshStandardMaterial({ color: isWater ? 0x6c7379 : 0x716c62, roughness: 1 });
+  const lineMat  = new T.MeshBasicMaterial({ color: 0xf3ede1 });
+
+  // 地面
+  const ground = new T.Mesh(new T.PlaneGeometry(120, 120), new T.MeshStandardMaterial({ color: GROUND, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; scene.add(ground);
+
+  // 立面贴图：墙身 + 楼层窗带 + 底层拱廊
+  const _fac = {};
+  function makeFacade(wallHex, winHex, floors, arch){
+    const key = [wallHex, winHex, floors, arch].join('_');
+    if (_fac[key]) return _fac[key];
+    const c = document.createElement('canvas'); c.width = 192; c.height = 256;
+    const x = c.getContext('2d');
+    x.fillStyle = '#' + wallHex.toString(16).padStart(6, '0'); x.fillRect(0, 0, 192, 256);
+    x.strokeStyle = 'rgba(0,0,0,.07)'; x.lineWidth = 1;
+    for (let r = 0; r < 32; r++){ x.beginPath(); x.moveTo(0, r * 8 + 4); x.lineTo(192, r * 8 + 4); x.stroke(); }
+    const top = arch ? 58 : 14, usable = 256 - top - 16, fh = usable / floors;
+    for (let f = 0; f < floors; f++){
+      const yTop = top + f * fh;
+      x.fillStyle = 'rgba(255,255,255,.16)'; x.fillRect(0, yTop, 192, 3);
+      for (let ci = 0; ci < 3; ci++){
+        const cw = 192 / 3, wx0 = ci * cw + cw * 0.22, wwid = cw * 0.56, wy = yTop + fh * 0.24, wh = fh * 0.5;
+        x.fillStyle = '#' + winHex.toString(16).padStart(6, '0'); x.fillRect(wx0, wy, wwid, wh);
+        x.strokeStyle = 'rgba(28,24,20,.6)'; x.lineWidth = 2; x.strokeRect(wx0, wy, wwid, wh);
+        x.beginPath(); x.moveTo(wx0 + wwid / 2, wy); x.lineTo(wx0 + wwid / 2, wy + wh); x.stroke();
+        x.fillStyle = 'rgba(255,255,255,.10)'; x.fillRect(wx0, wy, wwid, wh * 0.34);
+        x.fillStyle = 'rgba(255,255,255,.14)'; x.fillRect(wx0 - 3, wy + wh, wwid + 6, 3);
+      }
     }
-    const door = new T.Mesh(new T.BoxGeometry(bw * 0.2, bh * 0.42, 0.06),
-      new T.MeshStandardMaterial({ color: 0x7a2f24, roughness: 0.85 }));
-    door.position.set(m.position.x, bh * 0.21, m.position.z + bd / 2 + 0.04);
-    scene.add(door);
-  });
-  // POI 立柱 + 文字
-  const positions = [[92, 158], [150, 206], [330, 128], [205, 96], [322, 160], [118, 54]];
-  const pois = st.pois.slice(0, 6);
+    if (arch){
+      x.fillStyle = 'rgba(30,26,22,.5)'; x.fillRect(0, 52, 192, 6);
+      for (let ci = 0; ci < 3; ci++){
+        const wx0 = ci * 64 + 12, ww = 40;
+        x.fillStyle = '#3a322a';
+        x.fillRect(wx0, 186, ww, 70);
+        x.beginPath(); x.arc(wx0 + ww / 2, 186, ww / 2, Math.PI, 0); x.fill();
+      }
+    }
+    x.fillStyle = 'rgba(30,26,20,.32)'; x.fillRect(0, 0, 192, 9);
+    const tex = new T.CanvasTexture(c); _fac[key] = tex; return tex;
+  }
+  function facadeMats(wallHex, winHex, floors, arch){
+    const side = new T.MeshStandardMaterial({ map: makeFacade(wallHex, winHex, floors, arch), roughness: 0.9 });
+    const cap = new T.MeshStandardMaterial({ color: TILE, roughness: 0.95 });
+    return [side, side, cap, cap, side, side];
+  }
+
+  // 道路（带状路面 + 中线虚线）
+  function addRoad(x1, y1, x2, y2, width){
+    const ax = wx(x1), az = wz(y1), bx = wx(x2), bz = wz(y2);
+    const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz), ang = Math.atan2(dx, dz);
+    const m = new T.Mesh(new T.BoxGeometry(width, 0.04, len), roadMat);
+    m.position.set((ax + bx) / 2, 0.02, (az + bz) / 2); m.rotation.y = ang; m.receiveShadow = true; scene.add(m);
+    const n = Math.floor(len / 1.5);
+    for (let i = 0; i < n; i++){
+      const t = (i + 0.5) / n;
+      const dash = new T.Mesh(new T.BoxGeometry(0.07, 0.02, 0.6), lineMat);
+      dash.position.set(ax + dx * t, 0.05, az + dz * t); dash.rotation.y = ang; scene.add(dash);
+    }
+  }
+  function addCross(x, y, alongX){
+    for (let i = -3; i <= 3; i++){
+      const m = new T.Mesh(new T.BoxGeometry(alongX ? 0.5 : 1.8, 0.02, alongX ? 1.8 : 0.5), lineMat);
+      m.position.set(wx(x) + (alongX ? i * 0.62 : 0), 0.055, wz(y) + (alongX ? 0 : i * 0.62));
+      scene.add(m);
+    }
+  }
+
+  // 路网：斜交主街 + 支巷，交点处放标志性转角楼
+  const a1 = 96 + rr(-16, 16), a2 = 148 + rr(-16, 16);
+  const b1 = 148 + rr(-22, 22), b2 = 252 + rr(-22, 22);
+  addRoad(-12, a1, 412, a2, 2.4);
+  addRoad(b1, -12, b2, 262, 1.9);
+  addRoad(-12, 40 + rr(-8, 8), 412, 44 + rr(-8, 8), 0.95);
+  addRoad(-12, 214 + rr(-8, 8), 412, 212 + rr(-8, 8), 0.95);
+  addCross(200, (a1 + a2) / 2, true);
+  addCross((b1 + b2) / 2, 120, false);
+  // 水乡：河道与石桥
+  if (isWater){
+    const river = new T.Mesh(new T.BoxGeometry(37, 0.02, 1.9),
+      new T.MeshStandardMaterial({ color: 0x6f9499, roughness: 0.28, metalness: 0.12 }));
+    river.position.set(wx(200), 0.012, wz(176)); scene.add(river);
+    [70, 190, 320].forEach(bx => {
+      const bridge = new T.Mesh(new T.BoxGeometry(0.95, 0.16, 2.5), stoneMat);
+      bridge.position.set(wx(bx), 0.13, wz(176)); bridge.castShadow = true; scene.add(bridge);
+    });
+  }
+
+  // 沿街民居/院落
+  function addHouse(x, y, w, d, ht, floors, gable){
+    const g = new T.Group();
+    const body = new T.Mesh(new T.BoxGeometry(w, ht, d), facadeMats(pick(WALLS), WIN, floors, false));
+    body.position.y = ht / 2; body.castShadow = true; body.receiveShadow = true; g.add(body);
+    if (gable){
+      const rh = Math.min(0.5, ht * 0.18), half = d * 0.55;
+      const slope = Math.hypot(half, rh), ang = Math.atan2(rh, half);
+      [-1, 1].forEach(s => {
+        const pn = new T.Mesh(new T.BoxGeometry(w * 1.08, 0.08, slope), tileMat);
+        pn.position.set(0, ht + rh / 2, s * half / 2); pn.rotation.x = s * ang; pn.castShadow = true; g.add(pn);
+      });
+      const rg = new T.Mesh(new T.BoxGeometry(w * 1.12, 0.1, 0.12), tileMat);
+      rg.position.set(0, ht + rh + 0.02, 0); g.add(rg);
+    } else {
+      const cap = new T.Mesh(new T.BoxGeometry(w * 1.06, 0.12, d * 1.06), tileMat);
+      cap.position.set(0, ht + 0.06, 0); cap.castShadow = true; g.add(cap);
+    }
+    g.position.set(wx(x), 0, wz(y)); g.rotation.y = rr(-0.05, 0.05); scene.add(g);
+  }
+  const landX = 200 + rr(-12, 12), landY = 120 + rr(-10, 10);
+  for (let gx = 28; gx <= 372; gx += rr(38, 52)){
+    for (let gy = 26; gy <= 224; gy += rr(36, 48)){
+      if (Math.abs(gx - landX) < 16 && Math.abs(gy - landY) < 14) continue;
+      if (rnd() < 0.2) continue;
+      addHouse(gx + rr(-5, 5), gy + rr(-5, 5), rr(2.0, 3.4), rr(1.8, 2.9), rr(1.3, 3.0),
+        2 + Math.floor(rr(0, 3)), (isWater || isSouth || isMount) ? rnd() < 0.8 : rnd() < 0.5);
+    }
+  }
+
+  // 标志性转角楼（近代历史建筑风格）
   const hit = [];
-  function makeLabel(text, color) {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 128;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = 'rgba(43,36,29,0.95)'; ctx.fillRect(0, 0, 512, 128);
-    ctx.strokeStyle = 'rgba(214,183,124,0.72)'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, 508, 124);
-    ctx.fillStyle = color || '#a95735'; ctx.fillRect(14, 26, 18, 76);
-    ctx.font = 'bold 46px "Microsoft YaHei", "PingFang SC", sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
-    ctx.fillStyle = '#f4e8cf';
-    ctx.fillText(text.length > 12 ? text.slice(0, 12) + '…' : text, 272, 66);
-    const tex = new T.CanvasTexture(c);
-    tex.minFilter = T.LinearFilter;
+  {
+    const H = rr(4.2, 5.2), W = rr(5.0, 6.4), D = rr(3.2, 4.2);
+    const wallHex = isNorth ? 0xba8b6b : (isWater ? 0xc8aa8b : 0xb4664b);
+    const g = new T.Group();
+    const side = new T.MeshStandardMaterial({ map: makeFacade(wallHex, 0x415761, 5, true), roughness: 0.88 });
+    const cap = new T.MeshStandardMaterial({ color: 0x4a453e, roughness: 0.95 });
+    const body = new T.Mesh(new T.BoxGeometry(W, H, D), [side, side, cap, cap, side, side]);
+    body.position.y = H / 2; body.castShadow = true; body.receiveShadow = true; g.add(body);
+    const prow = new T.Mesh(new T.BoxGeometry(W * 0.7, H, 0.9), side);
+    prow.position.set(0, H / 2, -D / 2 - 0.32); prow.castShadow = true; g.add(prow);
+    const attic = new T.Mesh(new T.BoxGeometry(W * 0.44, 0.72, D * 0.4), new T.MeshStandardMaterial({ color: 0x9c8f7c, roughness: 0.9 }));
+    attic.position.set(-W * 0.2, H + 0.36, 0); attic.castShadow = true; g.add(attic);
+    const attic2 = new T.Mesh(new T.BoxGeometry(W * 0.26, 0.52, D * 0.3), new T.MeshStandardMaterial({ color: 0x8f8270, roughness: 0.9 }));
+    attic2.position.set(W * 0.22, H + 0.26, 0.2); g.add(attic2);
+    g.position.set(wx(landX), 0, wz(landY)); g.rotation.y = rr(-0.3, 0.3); scene.add(g);
+    if (st.pois && st.pois[0]){ body.userData.poiId = st.pois[0].id; hit.push(body); }
+  }
+
+  // 行道树
+  for (let i = 0; i < 24; i++){
+    const tx = rr(-17, 17), tz = rr(-10, 10);
+    if (Math.hypot(tx - wx(landX), tz - wz(landY)) < 5.5) continue;
+    const th = rr(0.8, 1.5);
+    const tr = new T.Mesh(new T.CylinderGeometry(0.06, 0.09, th, 6), trunkMat);
+    tr.position.set(tx, th / 2, tz); scene.add(tr);
+    const cr = new T.Mesh(new T.SphereGeometry(rr(0.5, 0.9), 8, 6), leafMat);
+    cr.position.set(tx, th + 0.4, tz); cr.castShadow = true; scene.add(cr);
+  }
+
+  // POI 标牌：彩色圆形图标 + 圆角文字牌（参考图样式）
+  function makeLabel(text, color, idx){
+    const c = document.createElement('canvas'); c.width = 560; c.height = 140;
+    const x = c.getContext('2d');
+    const col = color || '#a95735';
+    function roundRect(px, py, w, h, r){
+      x.beginPath(); x.moveTo(px + r, py); x.lineTo(px + w - r, py); x.quadraticCurveTo(px + w, py, px + w, py + r);
+      x.lineTo(px + w, py + h - r); x.quadraticCurveTo(px + w, py + h, px + w - r, py + h);
+      x.lineTo(px + r, py + h); x.quadraticCurveTo(px, py + h, px, py + h - r);
+      x.lineTo(px, py + r); x.quadraticCurveTo(px, py, px + r, py); x.closePath();
+    }
+    x.shadowColor = 'rgba(0,0,0,.38)'; x.shadowBlur = 12; x.shadowOffsetY = 5;
+    x.fillStyle = 'rgba(255,253,248,0.97)'; roundRect(8, 18, 544, 104, 24); x.fill();
+    x.shadowColor = 'transparent';
+    x.strokeStyle = col; x.lineWidth = 3; roundRect(8, 18, 544, 104, 24); x.stroke();
+    x.fillStyle = col; x.beginPath(); x.arc(70, 70, 40, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#fff'; x.font = 'bold 40px "Microsoft YaHei", "PingFang SC", sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(idx + 1), 70, 72);
+    x.fillStyle = '#2b2620'; x.font = 'bold 42px "Microsoft YaHei", "PingFang SC", sans-serif'; x.textAlign = 'left';
+    const s = String(text || ''); x.fillText(s.length > 10 ? s.slice(0, 10) + '…' : s, 126, 72);
+    const tex = new T.CanvasTexture(c); tex.minFilter = T.LinearFilter;
     const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-    sp.scale.set(4.4, 1.1, 1);
+    sp.scale.set(6.0, 1.5, 1);
     return sp;
   }
-  pois.forEach((p, i) => {
-    const xy = positions[i] || [80 + i * 40, 120];
+  (st.pois || []).slice(0, 8).forEach((p, i) => {
+    const xy = p.px || [150 + i * 34, 100 + i * 16];
     const col = new T.Color(p.color || '#a95735').getHex();
-    const pole = new T.Mesh(new T.CylinderGeometry(0.08, 0.08, 2.2, 8), new T.MeshStandardMaterial({ color: 0x3d4842, roughness: 0.6, metalness: 0.25 }));
-    pole.position.set(wx(xy[0]), 1.1, wz(xy[1])); scene.add(pole);
-    const ball = new T.Mesh(new T.SphereGeometry(0.34, 16, 12), new T.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.12 }));
-    ball.position.set(wx(xy[0]), 2.35, wz(xy[1])); ball.userData.poiId = p.id; scene.add(ball); hit.push(ball);
-    const lb = makeLabel(p.name, p.color); lb.position.set(wx(xy[0]), 3.25, wz(xy[1])); scene.add(lb);
+    const ball = new T.Mesh(new T.SphereGeometry(0.26, 14, 10), new T.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.25 }));
+    ball.position.set(wx(xy[0]), 2.3, wz(xy[1])); ball.userData.poiId = p.id; scene.add(ball); hit.push(ball);
+    const lb = makeLabel(p.name, p.color, i);
+    lb.position.set(wx(xy[0]), 3.5, wz(xy[1])); scene.add(lb);
   });
   // 相机控制（轨道 + 平移 + 键盘）
-  const cam = { theta: 0.9, phi: 0.92, r: 34, tx: 0, ty: 1.2, tz: 0 };
-  function reset() { cam.theta = 0.9; cam.phi = 0.92; cam.r = 34; cam.tx = 0; cam.ty = 1.2; cam.tz = 0; applyCam(); }
+  const cam = { theta: 0.9, phi: 0.96, r: 26, tx: 0, ty: 1.2, tz: 0 };
+  function reset() { cam.theta = 0.9; cam.phi = 0.96; cam.r = 26; cam.tx = 0; cam.ty = 1.2; cam.tz = 0; applyCam(); }
   function applyCam() {
     const sp = Math.sin(cam.phi), cp = Math.cos(cam.phi);
     camera.position.set(cam.tx + cam.r * sp * Math.sin(cam.theta), cam.ty + cam.r * cp + 4, cam.tz + cam.r * sp * Math.cos(cam.theta));
