@@ -11139,7 +11139,7 @@ function vMap3D() {
   return `<div class="wrap">
     <p class="kicker">MAP 3D · 街区漫游</p>
     <h1>${esc(st.name)}</h1>
-    <p class="lead">写实风格 3D 街区：拖动旋转、方向按钮旋转视角、滚轮缩放、WASD / 方向键平移；点击讲解点可进入。</p>
+    <p class="lead">古风青砖黛瓦 3D 街区：拖动旋转、方向按钮旋转视角、滚轮缩放、WASD / 方向键平移；点击讲解点可进入。</p>
     <div class="card" style="padding:10px">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
         <button class="btn sm" data-act="map2d">← 返回 2D 平面图</button>
@@ -11186,13 +11186,13 @@ function initMap3D(hostId) {
     '<button type="button" class="m3d-pad-btn down" data-dir="down" aria-label="向下旋转视角">▼</button>';
   host.appendChild(padEl);
   const scene = new T.Scene();
-  scene.background = new T.Color(0x7d93a6);
-  scene.fog = new T.Fog(0x7d93a6, 50, 150);
+  scene.background = new T.Color(0x8f9993);
+  scene.fog = new T.Fog(0x8f9993, 45, 140);
   const camera = new T.PerspectiveCamera(52, W / H, 0.1, 1000);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
-  scene.add(new T.AmbientLight(0xffffff, 0.32));
-  const dir = new T.DirectionalLight(0xffe6c8, 0.95);
+  scene.add(new T.AmbientLight(0xfff3dd, 0.3));
+  const dir = new T.DirectionalLight(0xffd9a8, 0.9);
   dir.position.set(28, 46, 18);
   dir.castShadow = true;
   dir.shadow.mapSize.set(1024, 1024);
@@ -11201,8 +11201,8 @@ function initMap3D(hostId) {
   dir.shadow.camera.near = 5; dir.shadow.camera.far = 120;
   dir.shadow.bias = -0.0005;
   scene.add(dir);
-  scene.add(new T.HemisphereLight(0xbcd2e6, 0x4a4332, 0.32));
-  const fill = new T.DirectionalLight(0x9bb8d4, 0.22);
+  scene.add(new T.HemisphereLight(0xd8e0d2, 0x4a4034, 0.34));
+  const fill = new T.DirectionalLight(0x9aabbf, 0.18);
   fill.position.set(-24, 18, -20); scene.add(fill);
   const SX = 0.09, CX = 200, CY = 120;
   const wx = (x) => (x - CX) * SX, wz = (y) => (y - CY) * SX;
@@ -11211,7 +11211,7 @@ function initMap3D(hostId) {
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   const vColors = [];
-  const gLo = new T.Color(0x5d6b4d), gHi = new T.Color(0x7b8768);
+  const gLo = new T.Color(0x6f776c), gHi = new T.Color(0x8a917f);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     const h = Math.sin(x * 0.35) * 0.35 + Math.cos(z * 0.5) * 0.28 + Math.sin((x + z) * 0.6) * 0.12;
@@ -11229,7 +11229,7 @@ function initMap3D(hostId) {
   function lane(x1, y1, x2, y2, wpx) {
     const dx = wx(x2) - wx(x1), dz = wz(y2) - wz(y1), len = Math.hypot(dx, dz);
     const g = new T.PlaneGeometry(len, wpx * SX); g.rotateX(-Math.PI / 2);
-    const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: 0x5d574c, roughness: 1 }));
+    const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: 0x4f554f, roughness: 1 }));
     m.position.set((wx(x1) + wx(x2)) / 2, 0.06, (wz(y1) + wz(y2)) / 2);
     m.rotation.y = -Math.atan2(dz, dx);
     m.receiveShadow = true;
@@ -11237,29 +11237,43 @@ function initMap3D(hostId) {
   }
   lane(-10, 86, 410, 80, 18); lane(-10, 172, 410, 166, 15); lane(150, -10, 150, 250, 14);
   // 建筑（抽象楼体，复用示意图色块布局）
-  const Q = [0x9a5e46, 0x5c7358, 0xb18a4d, 0x6c6076, 0x85674c, 0x7a4f3f];
-  const ROOF = [0x4a3229, 0x2f4134, 0x58452c, 0x3a3447, 0x45382c, 0x3d2b24];
+  const Q = [0xb0a38d, 0x7d8a83, 0x8c6a4f, 0x6b6f63, 0x9a8265, 0x5f6a6e];
+  const ROOF = [0x2f3632, 0x363d38, 0x2a302d, 0x333a36, 0x303632, 0x2b332f];
   const buildings = [[26, 20, 70, 46], [186, 16, 58, 50], [286, 20, 72, 44], [24, 104, 66, 48], [196, 108, 56, 44], [290, 104, 76, 46], [30, 188, 70, 38]];
   buildings.forEach((b, i) => {
     const x = b[0], y = b[1], w = b[2], h = b[3];
     const bh = 1.4 + (i % 4) * 0.8 + ((i * 37) % 10) / 10;
     const bw = w * SX * 0.92, bd = h * SX * 0.92;
     const m = new T.Mesh(new T.BoxGeometry(bw, bh, bd),
-      new T.MeshStandardMaterial({ color: Q[i % Q.length], roughness: 0.85 }));
+      new T.MeshStandardMaterial({ color: Q[i % Q.length], roughness: 0.88 }));
     m.position.set(wx(x + w / 2), bh / 2, wz(y + h / 2));
     m.castShadow = true; m.receiveShadow = true;
     scene.add(m);
-    const roof = new T.Mesh(new T.BoxGeometry(bw * 1.07, 0.16, bd * 1.07),
-      new T.MeshStandardMaterial({ color: ROOF[i % ROOF.length], roughness: 0.9 }));
-    roof.position.set(m.position.x, bh + 0.08, m.position.z);
-    roof.castShadow = true; roof.receiveShadow = true;
-    scene.add(roof);
-    const windowMat = new T.MeshStandardMaterial({ color: 0x24312e, roughness: 0.6 });
+    // 黛瓦坡屋顶
+    const rh = 0.44, half = bd * 0.56;
+    const slope = Math.sqrt(half * half + rh * rh), angle = Math.atan2(rh, half);
+    const roofMat = new T.MeshStandardMaterial({ color: ROOF[i % ROOF.length], roughness: 0.95 });
+    [-1, 1].forEach(s => {
+      const panel = new T.Mesh(new T.BoxGeometry(bw * 1.1, 0.1, slope), roofMat);
+      panel.position.set(m.position.x, bh + rh / 2 + 0.02, m.position.z + s * half / 2);
+      panel.rotation.x = s * angle;
+      panel.castShadow = true; panel.receiveShadow = true;
+      scene.add(panel);
+    });
+    const ridge = new T.Mesh(new T.BoxGeometry(bw * 1.14, 0.12, 0.16), roofMat);
+    ridge.position.set(m.position.x, bh + rh + 0.05, m.position.z);
+    ridge.castShadow = true; scene.add(ridge);
+    // 木格窗与朱漆门
+    const wood = new T.MeshStandardMaterial({ color: 0x2e2a24, roughness: 0.8 });
     for (let r = 0; r < 2; r++) {
-      const win = new T.Mesh(new T.BoxGeometry(bw * 0.66, 0.12, 0.05), windowMat);
+      const win = new T.Mesh(new T.BoxGeometry(bw * 0.66, 0.12, 0.05), wood);
       win.position.set(m.position.x, bh * (0.42 + r * 0.26), m.position.z + bd / 2 + 0.03);
       scene.add(win);
     }
+    const door = new T.Mesh(new T.BoxGeometry(bw * 0.2, bh * 0.42, 0.06),
+      new T.MeshStandardMaterial({ color: 0x7a2f24, roughness: 0.85 }));
+    door.position.set(m.position.x, bh * 0.21, m.position.z + bd / 2 + 0.04);
+    scene.add(door);
   });
   // POI 立柱 + 文字
   const positions = [[92, 158], [150, 206], [330, 128], [205, 96], [322, 160], [118, 54]];
@@ -11268,13 +11282,13 @@ function initMap3D(hostId) {
   function makeLabel(text, color) {
     const c = document.createElement('canvas'); c.width = 512; c.height = 128;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = 'rgba(22,28,24,0.95)'; ctx.fillRect(0, 0, 512, 128);
-    ctx.strokeStyle = 'rgba(255,250,240,0.62)'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, 508, 124);
+    ctx.fillStyle = 'rgba(43,36,29,0.95)'; ctx.fillRect(0, 0, 512, 128);
+    ctx.strokeStyle = 'rgba(214,183,124,0.72)'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, 508, 124);
     ctx.fillStyle = color || '#a95735'; ctx.fillRect(14, 26, 18, 76);
     ctx.font = 'bold 46px "Microsoft YaHei", "PingFang SC", sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
-    ctx.fillStyle = '#fffaf0';
+    ctx.fillStyle = '#f4e8cf';
     ctx.fillText(text.length > 12 ? text.slice(0, 12) + '…' : text, 272, 66);
     const tex = new T.CanvasTexture(c);
     tex.minFilter = T.LinearFilter;
