@@ -11139,7 +11139,7 @@ function vMap3D() {
   return `<div class="wrap">
     <p class="kicker">MAP 3D · 街区漫游</p>
     <h1>${esc(st.name)}</h1>
-    <p class="lead">按街区真实格局复原的 3D 实景街区：街巷、院落与地标楼依地理形态分布，讲解点落在对应位置。拖动旋转、方向按钮旋转视角、滚轮缩放、WASD / 方向键平移；点击讲解点可进入。</p>
+    <p class="lead">基于高德地图的真实 3D 街区：真实街道、建筑楼块与卫星影像，讲解点落在街区对应位置。拖动旋转、滚轮缩放、方向按钮旋转视角；可切换标准 / 卫星 / 路网，点击讲解点标记可进入。</p>
     <div class="card" style="padding:10px">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
         <button class="btn sm" data-act="map2d">← 返回 2D 平面图</button>
@@ -11156,10 +11156,147 @@ function vMap3D() {
 }
 function disposeMap3D() {
   const m = window.M3D;
-  if (m && m.raf) cancelAnimationFrame(m.raf);
+  if (!m) return;
+  if (m.raf) cancelAnimationFrame(m.raf);
+  if (m.map && m.map.destroy) { try { m.map.destroy(); } catch (e) {} }
   window.M3D = null;
 }
+/* ---------- WGS84 转 GCJ-02（高德地图坐标系）---------- */
+function wgs84ToGcj02(lng, lat) {
+  function outOfChina(c, d) { return (c < 72.004 || c > 137.8347 || d < 0.8293 || d > 55.8271); }
+  function tLat(x, y) {
+    let r = -100 + 2 * x + 3 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+    r += (20 * Math.sin(6 * x * Math.PI) + 20 * Math.sin(2 * x * Math.PI)) * 2.0 / 3.0;
+    r += (20 * Math.sin(y * Math.PI) + 40 * Math.sin(y / 3 * Math.PI)) * 2.0 / 3.0;
+    r += (160 * Math.sin(y / 12 * Math.PI) + 320 * Math.sin(y * Math.PI / 30)) * 2.0 / 3.0;
+    return r;
+  }
+  function tLng(x, y) {
+    let r = 300 + x + 2 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+    r += (20 * Math.sin(6 * x * Math.PI) + 20 * Math.sin(2 * x * Math.PI)) * 2.0 / 3.0;
+    r += (20*Math.sin(y*Math.PI) + 40*Math.sin(y/3*Math.PI)) * 2.0 / 3.0;
+    r += (150*Math.sin(y/12*Math.PI) + 300*Math.sin(y/30*Math.PI)) * 2.0/3.0;
+    return r;
+  }
+  if (outOfChina(lng, lat)) return [lng, lat];
+  const a = 6378245.0, ee = 0.00669342162296594323;
+  let dLat = tLat(lng - 105, lat - 35), dLng = tLng(lng - 105, lat - 35);
+  const rad = lat / 180 * Math.PI;
+  let magic = Math.sin(rad); magic = 1 - ee * magic * magic;
+  const sq = Math.sqrt(magic);
+  dLat = dLat * 180 / ((a * (1 - ee)) / (magic * sq) * Math.PI);
+  dLng = dLng * 180 / (a / sq * Math.cos(rad) * Math.PI);
+  return [lng + dLng, lat + dLat];
+}
+function initAMap3D(hostId) {
+  const host = document.getElementById(hostId || 'qmap3d');
+  const tip = document.getElementById('m3dTip');
+  if (!host) return false;
+  if (!window.AMap || !window.AMap.Map) {
+    if (tip) tip.textContent = '高德地图资源未加载，已回退本地 3D';
+    return false;
+  }
+  disposeMap3D();
+  const st = site();
+  const c = (st.coords && st.coords[0] && st.coords[1]) ? st.coords : [104.058, 30.669];
+  const center = wgs84ToGcj02(c[0], c[1]);
+  let map;
+  try {
+    map = new AMap.Map(host, {
+      viewMode: '3D', pitch: 55, rotation: 0, zoom: 16,
+      center: center, mapStyle: 'amap://styles/normal',
+      features: ['bg', 'point', 'road', 'building', 'building2']
+    });
+  } catch (e) { return false; }
+  const sat = new AMap.TileLayer.Satellite();
+  const road = new AMap.TileLayer.RoadNet();
+  try { map.addControl(new AMap.Scale()); } catch (e) {}
+  // 图层切换条
+  const bar = document.createElement('div');
+  bar.className = 'amap-layer-bar';
+  bar.innerHTML = '<button type="button" data-ly="std" class="on">标准</button><button type="button" data-ly="sat">卫星</button><button type="button" data-ly="road">路网</button>';
+  host.appendChild(bar);
+  bar.querySelectorAll('button').forEach(b => b.addEventListener('click', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    bar.querySelectorAll('button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    try { map.remove([sat, road]); } catch (err) {}
+    const ly = b.dataset.ly;
+    if (ly === 'sat') map.add([sat]);
+    else if (ly === 'road') map.add([sat, road]);
+  }));
+  // 方向按钮（沿用现有样式，旋转视角）
+  const padEl = document.createElement('div');
+  padEl.className = 'm3d-pad';
+  padEl.setAttribute('aria-label', '3D 地图方向控制');
+  padEl.style.zIndex = '1000';
+  padEl.innerHTML = '<button type="button" class="m3d-pad-btn up" data-dir="up" aria-label="向上旋转视角">▲</button>' +
+    '<button type="button" class="m3d-pad-btn left" data-dir="left" aria-label="向左旋转视角">◀</button>' +
+    '<span class="m3d-pad-dot" aria-hidden="true"></span>' +
+    '<button type="button" class="m3d-pad-btn right" data-dir="right" aria-label="向右旋转视角">▶</button>' +
+    '<button type="button" class="m3d-pad-btn down" data-dir="down" aria-label="向下旋转视角">▼</button>';
+  host.appendChild(padEl);
+  const padKeys = new Set();
+  padEl.querySelectorAll('.m3d-pad-btn').forEach(btn => {
+    const dir = btn.dataset.dir;
+    const release = (e) => { if (e) e.preventDefault(); padKeys.delete(dir); btn.classList.remove('on'); };
+    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (btn.setPointerCapture) btn.setPointerCapture(e.pointerId); padKeys.add(dir); btn.classList.add('on'); });
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointercancel', release);
+    btn.addEventListener('lostpointercapture', release);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  });
+  const keys = {};
+  function onKey(e, down) {
+    if (!window.M3D || window.M3D.map !== map) return;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd'].indexOf(e.key) < 0) return;
+    keys[e.key] = down; if (down) e.preventDefault();
+  }
+  window.addEventListener('keydown', (e) => onKey(e, true));
+  window.addEventListener('keyup', (e) => onKey(e, false));
+  // POI 标记：按 px 示意坐标近似落位到街区中心周边
+  const SPX = 0.0072, SPY = 0.0050;
+  st.pois.slice(0, 14).forEach((p, i) => {
+    const px = p.px || [90 + (i % 4) * 78, 60 + Math.floor(i / 4) * 55];
+    const lng = center[0] + (px[0] - 200) / 400 * SPX;
+    const lat = center[1] - (px[1] - 120) / 240 * SPY;
+    let marker;
+    try {
+      marker = new AMap.Marker({
+        position: [lng, lat], title: p.name,
+        label: { content: '<div class="amap-lbl">' + esc(p.name) + '</div>', direction: 'top' }
+      });
+    } catch (err) { return; }
+    marker.on('click', () => go('poi', p.id));
+    map.add(marker);
+  });
+  let rot = 0, pit = 55;
+  function reset() { rot = 0; pit = 55; map.setRotation(0); map.setPitch(55); map.setZoom(16); map.setCenter(center); }
+  const M = { raf: 0, map: map, reset: reset, dispose: disposeMap3D };
+  window.M3D = M;
+  function step() {
+    if (!window.M3D || window.M3D.map !== map) return;
+    const px = (padKeys.has('right') ? 1 : 0) - (padKeys.has('left') ? 1 : 0);
+    const py = (padKeys.has('down') ? 1 : 0) - (padKeys.has('up') ? 1 : 0);
+    if (px) { rot += px * 1.6; map.setRotation(rot); }
+    if (py) { pit = Math.max(0, Math.min(80, pit + py * 1.1)); map.setPitch(pit); }
+    if (keys['w']) map.panUp(6);
+    if (keys['s']) map.panDown(6);
+    if (keys['a']) map.panLeft(6);
+    if (keys['d']) map.panRight(6);
+    M.raf = requestAnimationFrame(step);
+  }
+  map.on('complete', () => { if (tip) tip.textContent = '高德实景 3D · 方向按钮旋转 / 键盘平移 / 点标记进入'; });
+  if (tip) tip.textContent = '高德实景 3D 加载中…';
+  step();
+  return true;
+}
 function initMap3D(hostId) {
+  if (!window.AMap) return initThreeMap3D(hostId);
+  try { if (initAMap3D(hostId) !== false) return true; } catch (e) {}
+  return initThreeMap3D(hostId);
+}
+function initThreeMap3D(hostId) {
   const host = document.getElementById(hostId || 'scene3d');
   const tip = document.getElementById('m3dTip');
   if (!host) return false;
