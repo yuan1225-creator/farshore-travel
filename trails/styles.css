@@ -466,6 +466,21 @@ h1,.lead,.kicker{text-shadow:0 1px 0 rgba(255,255,255,.55),0 0 22px rgba(255,255
   color:var(--ink);font-size:15px;line-height:1;display:grid;place-items:center;
   box-shadow:0 6px 14px -10px rgba(15,30,24,.6);cursor:pointer}
 .map-zoom button:hover{background:rgba(255,253,248,.92)}
+/* ===== 3D 地图方向控制 ===== */
+.m3d-pad{position:absolute;left:12px;bottom:12px;width:108px;height:108px;
+  display:grid;grid-template-columns:repeat(3,36px);grid-template-rows:repeat(3,36px);
+  z-index:6;pointer-events:none;user-select:none;-webkit-user-select:none}
+.m3d-pad-btn{pointer-events:auto;width:32px;height:32px;margin:2px;border-radius:8px;
+  background:rgba(255,253,248,.82);border:1px solid rgba(255,255,255,.75);
+  color:var(--ink);font-size:14px;line-height:1;display:grid;place-items:center;
+  box-shadow:0 6px 14px -9px rgba(15,30,24,.65);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  touch-action:none;transition:background .15s,transform .1s}
+.m3d-pad-btn:hover{background:rgba(255,253,248,.96)}
+.m3d-pad-btn.on{background:rgba(169,87,53,.22);border-color:rgba(169,87,53,.55);transform:scale(.94)}
+.m3d-pad .up{grid-area:1/2}.m3d-pad .left{grid-area:2/1}
+.m3d-pad .down{grid-area:3/2}.m3d-pad .right{grid-area:2/3}
+.m3d-pad-dot{grid-area:2/2;width:8px;height:8px;border-radius:50%;margin:auto;
+  background:rgba(169,87,53,.5);box-shadow:0 0 0 4px rgba(255,253,248,.55)}
 .qmap{position:relative;overflow:hidden}
 .map-legend{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:8px;font-size:10.5px;color:var(--ink3)}
 .map-legend span{display:inline-flex;align-items:center;gap:5px}

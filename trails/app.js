@@ -11139,7 +11139,7 @@ function vMap3D() {
   return `<div class="wrap">
     <p class="kicker">MAP 3D · 街区漫游</p>
     <h1>${esc(st.name)}</h1>
-    <p class="lead">示意级 3D 重建：拖动旋转、滚轮缩放、WASD / 方向键平移；点击讲解点可进入。</p>
+    <p class="lead">示意级 3D 重建：拖动旋转、滚轮缩放、方向按钮 / WASD / 方向键平移；点击讲解点可进入。</p>
     <div class="card" style="padding:10px">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
         <button class="btn sm" data-act="map2d">← 返回 2D 平面图</button>
@@ -11149,7 +11149,7 @@ function vMap3D() {
       <div id="scene3d" style="position:relative;width:100%;height:62vh;min-height:360px;border-radius:8px;overflow:hidden;background:#dfe7ee"></div>
       <div class="map-legend" style="margin-top:8px">
         <span><i class="lg-route"></i>主巷</span><span><i class="lg-building"></i>建筑</span><span><i class="lg-poi"></i>讲解点</span>
-        <em class="lg-hint">拖动旋转 · 滚轮缩放 · WASD/方向键平移</em>
+        <em class="lg-hint">拖动旋转 · 滚轮缩放 · 方向按钮 / WASD / 方向键平移</em>
       </div>
     </div>
   </div>`;
@@ -11175,6 +11175,16 @@ function initMap3D(hostId) {
   renderer.setSize(W, H);
   host.innerHTML = '';
   host.appendChild(renderer.domElement);
+  // 3D 地图方向按钮（上下左右平移）
+  const padEl = document.createElement('div');
+  padEl.className = 'm3d-pad';
+  padEl.setAttribute('aria-label', '3D 地图方向控制');
+  padEl.innerHTML = '<button type="button" class="m3d-pad-btn up" data-dir="up" aria-label="向前移动地图">▲</button>' +
+    '<button type="button" class="m3d-pad-btn left" data-dir="left" aria-label="向左移动地图">◀</button>' +
+    '<span class="m3d-pad-dot" aria-hidden="true"></span>' +
+    '<button type="button" class="m3d-pad-btn right" data-dir="right" aria-label="向右移动地图">▶</button>' +
+    '<button type="button" class="m3d-pad-btn down" data-dir="down" aria-label="向后移动地图">▼</button>';
+  host.appendChild(padEl);
   const scene = new T.Scene();
   scene.background = new T.Color(0xdfe7ee);
   scene.fog = new T.Fog(0xdfe7ee, 55, 140);
@@ -11266,6 +11276,7 @@ function initMap3D(hostId) {
   cv.addEventListener('wheel', (e) => { e.preventDefault(); cam.r = Math.max(10, Math.min(90, cam.r + e.deltaY * 0.03)); applyCam(); }, { passive: false });
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   const keys = {};
+  const padKeys = new Set();
   function onKey(e, down) {
     if (!window.M3D) return;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd'].indexOf(e.key) < 0) return;
@@ -11273,13 +11284,44 @@ function initMap3D(hostId) {
   }
   window.addEventListener('keydown', (e) => onKey(e, true));
   window.addEventListener('keyup', (e) => onKey(e, false));
+  function syncPad() {
+    let x = 0, y = 0;
+    if (padKeys.has('left')) x -= 1;
+    if (padKeys.has('right')) x += 1;
+    if (padKeys.has('up')) y -= 1;
+    if (padKeys.has('down')) y += 1;
+    padEl.dataset.x = String(x);
+    padEl.dataset.y = String(y);
+  }
+  padEl.querySelectorAll('.m3d-pad-btn').forEach(btn => {
+    const dir = btn.dataset.dir;
+    const release = (e) => {
+      if (e) e.preventDefault();
+      padKeys.delete(dir); syncPad(); btn.classList.remove('on');
+    };
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (btn.setPointerCapture) btn.setPointerCapture(e.pointerId);
+      padKeys.add(dir); syncPad(); btn.classList.add('on');
+    });
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointercancel', release);
+    btn.addEventListener('lostpointercapture', release);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  });
   function moveStep() {
-    const f = 0.5; let mx = 0, mz = 0;
-    if (keys['ArrowUp'] || keys['w']) mz -= f;
-    if (keys['ArrowDown'] || keys['s']) mz += f;
-    if (keys['ArrowLeft'] || keys['a']) mx -= f;
-    if (keys['ArrowRight'] || keys['d']) mx += f;
-    if (mx || mz) { cam.tx += mx; cam.tz += mz; applyCam(); }
+    let sx = 0, sy = 0;
+    if (keys['ArrowUp'] || keys['w']) sy -= 1;
+    if (keys['ArrowDown'] || keys['s']) sy += 1;
+    if (keys['ArrowLeft'] || keys['a']) sx -= 1;
+    if (keys['ArrowRight'] || keys['d']) sx += 1;
+    sx += Number(padEl.dataset.x || 0);
+    sy += Number(padEl.dataset.y || 0);
+    if (!sx && !sy) return;
+    const f = 0.5, sn = Math.sin(cam.theta), cs = Math.cos(cam.theta);
+    cam.tx += (sx * cs + sy * sn) * f;
+    cam.tz += (-sx * sn + sy * cs) * f;
+    applyCam();
   }
   // 点击拾取讲解点
   const ray = new T.Raycaster(), ndc = new T.Vector2();
@@ -11298,7 +11340,7 @@ function initMap3D(hostId) {
   window.addEventListener('resize', onResize);
   const M = { raf: 0, reset: reset, dispose: disposeMap3D };
   window.M3D = M;
-  if (tip) tip.textContent = '3D 就绪 · 拖动旋转 / 滚轮缩放 / WASD 平移，点讲解点可进入';
+  if (tip) tip.textContent = '3D 就绪 · 拖动旋转 / 滚轮缩放 / 方向按钮平移，点讲解点可进入';
   (function loop() {
     if (window.M3D !== M) return;
     moveStep(); renderer.render(scene, camera);
