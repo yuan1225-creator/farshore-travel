@@ -1,3 +1,4 @@
+
 // 由资料检索整理（坐标为县/镇近似，文案为演示讲解点，接入内容服务后可替换）
 window.EXTRA_SITES = [
   {
@@ -1431,3 +1432,4 @@ window.EXTRA_SITES = [
     "approx": true
   }
 ];
+

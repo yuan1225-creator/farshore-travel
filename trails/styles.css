@@ -1,4 +1,5 @@
 
+
 :root{--paper:#f3ede1;--ink:#1b2e27;--ink2:#4a5a52;--ink3:#7c8478;--line:#d8cfbc;--line2:#e6dfd0;--brick:#a95735;--jade:#1b4a3b;--surface:#faf6ec;--surface2:#efe8d9;--qb:#e9e1cf;--qr:#f7f1e3;--q1:#d9b39b;--q2:#9fb3a4;--q3:#e6d3a6;--q4:#cbb9b6;--serif:"Noto Serif SC","Songti SC",Georgia,serif;--sans:-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 *{box-sizing:border-box}html,body{height:100%}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.7;-webkit-font-smoothing:antialiased;background-image:none}
@@ -223,7 +224,7 @@ h1{font-family:var(--serif);font-weight:700}
 }
 
 /* ===== 自然景观背景 + 毛玻璃（聚焦时世界退后） ===== */
-:root{--bg-photo:url('./bg-nature.jpg');--glass:rgba(255,252,245,.5);--glass-strong:rgba(255,252,245,.72)}
+:root{--bg-photo:radial-gradient(130% 100% at 18% 0%, #f7f2e8 0%, #efe8db 40%, #e4dccb 100%);--glass:rgba(255,252,245,.5);--glass-strong:rgba(255,252,245,.72)}
 body{background:#e9e4d8}
 body::before{content:"";position:fixed;inset:0;background-image:var(--bg-photo);background-size:cover;background-position:center;z-index:-2;transition:filter .6s ease,transform .6s ease}
 body::after{content:"";position:fixed;inset:0;background:linear-gradient(180deg,rgba(247,243,234,.42),rgba(247,243,234,.78));z-index:-1;transition:opacity .6s}
@@ -513,12 +514,6 @@ h1,.lead,.kicker{text-shadow:0 1px 0 rgba(255,255,255,.55),0 0 22px rgba(255,255
 .share-card .grid{gap:10px;padding:0 16px 16px}
 
 /* ===== 季节与天气：背景随季节切换，天气是极淡的自然层（不做花哨特效） ===== */
-body[data-site="kuanzhai"]{--bg-photo:url('./site-kuanzhai.jpg')}
-body[data-site="jinli"]{--bg-photo:url('./site-jinli.jpg')}
-body[data-site="pingjiang"]{--bg-photo:url('./site-pingjiang.jpg')}
-body[data-site="ciqikou"]{--bg-photo:url('./site-ciqikou.jpg')}
-body[data-site="sanfang"]{--bg-photo:url('./site-sanfang.jpg')}
-body[data-site="zhongyang"]{--bg-photo:url('./site-zhongyang.jpg')}
 /* 季节只调光，不换图 */
 body[data-season="spring"]::before{filter:brightness(1.03) saturate(1.05)}
 body[data-season="summer"]::before{filter:brightness(1.01) saturate(1.10)}
@@ -564,12 +559,6 @@ body[data-weather="fog"]::before{filter:brightness(1.03) contrast(.97) saturate(
 .season-note{font-size:11.5px;color:var(--ink3);margin:8px 0 0;line-height:1.6}
 
 /* ===== 类型背景（新增古镇按类型映射到现有实景图） ===== */
-body[data-bg="brick"]{--bg-photo:url('./site-kuanzhai.jpg')}
-body[data-bg="warm"]{--bg-photo:url('./site-jinli.jpg')}
-body[data-bg="water"]{--bg-photo:url('./site-pingjiang.jpg')}
-body[data-bg="mountain"]{--bg-photo:url('./site-ciqikou.jpg')}
-body[data-bg="wall"]{--bg-photo:url('./site-sanfang.jpg')}
-body[data-bg="euro"]{--bg-photo:url('./site-zhongyang.jpg')}
 .cat-card{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:4px;cursor:pointer;min-height:0}
 .cc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .cc-tag{font-size:10px;border:1px solid var(--line);padding:1px 6px;border-radius:4px;color:var(--ink2);flex:0 0 auto}
@@ -582,7 +571,58 @@ body[data-bg="euro"]{--bg-photo:url('./site-zhongyang.jpg')}
 .cc-main{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:100%;background:none;padding:0;gap:4px}
 .cc-actions{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:6px}
 .cc-nav{font-size:11px;color:var(--brick);text-decoration:none;border-bottom:1px dashed rgba(169,87,53,.5)}
-.tabbar{grid-template-columns:repeat(4,1fr) !important}
+.tabbar{grid-template-columns:repeat(4,1fr) !important;height:64px}
+.tab{min-height:48px;font-size:11px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.site-search-icon{font-size:18px;line-height:1;color:var(--ink3);flex:0 0 auto}
+.site{min-width:0;flex:1 1 180px;max-width:300px;height:38px}
+#siteSearch{width:100%;min-width:0;font-size:14px}
+.site-results{min-width:min(320px,86vw);max-height:52vh;border-radius:12px;padding:6px}
+.site-results .it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 12px;border-radius:8px;white-space:normal;align-items:center}
+.site-results .it b{font-size:14px;line-height:1.45}
+.site-results .it .loc{grid-column:1/-1;font-size:12px;line-height:1.45}
+.site-results .it .meta{font-size:11px;color:var(--brick);white-space:nowrap}
+.site-results .it.on,.site-results .it:focus-visible{outline:2px solid rgba(169,87,53,.55);outline-offset:-2px}
+.site-results .empty{padding:14px 12px;font-size:13px;line-height:1.6}
+.site-cities{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:9px 10px;border-bottom:1px solid rgba(0,0,0,.06);background:rgba(169,87,53,.05)}
+.site-cities .sc-t{font-size:11px;color:var(--ink3);margin-right:2px}
+.site-cities .sc{display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 8px;border:1px solid var(--line);border-radius:999px;background:rgba(255,253,248,.7);font-size:12px;color:var(--ink);cursor:pointer}
+.site-cities .sc em{font-style:normal;font-size:10px;color:var(--ink3)}
+.site-cities .sc:hover,.site-cities .sc:focus-visible{background:var(--brick);color:#fff}
+.site-cities .sc:hover em{color:rgba(255,255,255,.8)}
+.site-count{padding:6px 12px;font-size:11px;color:var(--ink3);border-bottom:1px solid rgba(0,0,0,.05)}
+.quick-guide{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}
+.quick-step{position:relative;padding:12px 10px;border:1px solid rgba(255,255,255,.55);border-radius:12px;background:rgba(255,253,248,.34);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.quick-step b{display:block;font-size:13px;line-height:1.4;margin-bottom:3px}
+.quick-step small{display:block;font-size:11.5px;line-height:1.55;color:#4d5a52}
+.quick-step em{font-style:normal;font-family:var(--mono);font-size:10px;color:var(--brick);letter-spacing:.12em}
+.route-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 12px}
+.route-summary div{padding:10px;border:1px solid var(--line);border-radius:10px;background:rgba(255,253,248,.34)}
+.route-summary b{display:block;font-size:15px}
+.route-summary span{font-size:11px;color:var(--ink3)}
+.route-progress{height:8px;border-radius:999px;background:rgba(27,46,39,.12);overflow:hidden;margin:10px 0 12px}
+.route-progress i{display:block;height:100%;width:0;background:var(--brick);border-radius:999px;transition:width .25s}
+.route-next{padding:12px;border-left:3px solid var(--brick);border-radius:0 10px 10px 0;background:rgba(169,87,53,.08);margin:10px 0 12px}
+.route-next b{display:block;font-size:14px;margin-bottom:3px}
+.route-next small{font-size:12px;line-height:1.6;color:var(--ink2)}
+.loc-notice{display:flex;gap:9px;align-items:flex-start;padding:10px 12px;border:1px solid rgba(169,87,53,.32);border-radius:10px;background:rgba(169,87,53,.08);color:#5a382b;font-size:12.5px;line-height:1.6;margin:10px 0}
+.loc-notice button{flex:0 0 auto;min-height:34px;padding:0 10px;border-radius:8px;background:var(--brick);color:#fff;font-size:12px}
+.audio-note{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:11.5px;color:#5a382b}
+.demo-badge{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:999px;background:rgba(169,87,53,.12);color:var(--brick);font-size:10.5px;font-weight:700;letter-spacing:.04em}
+.modal{max-height:90dvh}
+.modal-close{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:rgba(255,253,248,.72);color:var(--ink);display:grid;place-items:center;font-size:18px;z-index:2}
+@media(max-width:767px){
+  .top{height:auto;min-height:58px;flex-wrap:wrap;padding:8px 12px;gap:7px}
+  .brand{font-size:16px}
+  .site{order:5;flex-basis:100%;max-width:none}
+  .nav{display:none}
+  .seasonBtn,.helpBtn{min-height:34px;padding:0 9px}
+  .quick-guide{grid-template-columns:1fr}
+  .route-summary{grid-template-columns:repeat(3,1fr)}
+  .main{padding:14px 12px 92px}
+  .modal{padding:20px 14px 22px}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 .personal .p-head{display:flex;align-items:center;gap:14px}
 .p-ava{width:64px;height:64px;flex:0 0 auto;border-radius:50%;background:rgba(255,253,248,.5);border:1px solid rgba(255,255,255,.65);display:grid;place-items:center;font-family:var(--serif);font-size:22px;color:var(--ink3);overflow:hidden}
 .p-ava img{width:100%;height:100%;object-fit:cover}
@@ -599,3 +639,29 @@ body[data-bg="euro"]{--bg-photo:url('./site-zhongyang.jpg')}
 .ph-item figcaption time{font-size:10px;color:var(--ink3)}
 .ph-del{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:13px;line-height:1;display:grid;place-items:center}
 @media(min-width:768px){.ph-grid{grid-template-columns:repeat(3,1fr)}}
+
+/* ===== 行前速览 / 街区标题 ===== */
+.map-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:2px}
+.map-actions{display:inline-flex;gap:6px;flex-wrap:wrap}
+.map-area{display:inline-block;margin-top:4px;font-size:11.5px;color:var(--ink3);letter-spacing:.02em}
+.trip-snap{margin:0 0 14px}
+.ts-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ts-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 12px}
+.ts-grid div{padding:10px;border:1px solid var(--line);border-radius:10px;background:rgba(255,253,248,.34)}
+.ts-grid b{display:block;font-size:15px;line-height:1.3}
+.ts-grid span{font-size:11px;color:var(--ink3)}
+.ts-must{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2);margin:0 0 8px;line-height:1.9}
+.ts-must .chip{min-height:32px}
+.ts-tip{font-size:11.5px;line-height:1.6;color:var(--ink3);margin:0}
+@media(max-width:767px){
+  .ts-grid{grid-template-columns:repeat(2,1fr)}
+  .map-head{align-items:flex-start}
+  .map-head h1{font-size:24px}
+  .quick-guide{grid-template-columns:repeat(3,1fr);gap:6px}
+  .quick-step{padding:9px 7px}
+  .quick-step b{font-size:12px}
+  .quick-step small{font-size:10.5px;line-height:1.5}
+  .ts-must{gap:4px}
+  .ts-must .chip{max-width:100%}
+}
+

@@ -1,3 +1,4 @@
+
 'use strict';
 
 /* =========================================================
@@ -10649,7 +10650,7 @@ const LS = {
 };
 const S = {
   site: 0, view: 'map', mapMode: '3d', poiId: null, routeId: null, sharePoi: null, season: '', weather: '',
-  search: '', cat: '全部', flowFilter: '全部',
+  search: '', cat: '全部', flowFilter: '全部', poiSort: 'default',
   favs: [], flows: [], logged: false, nick: '女嘉宾',
   photos: [], avatar: '', photoDraft: '',
   qaMsgs: [{ role: 'bot', text: '你好，我是巷陌导览。可以问我：宽窄巷子为什么叫宽窄？磁器口怎么玩？三坊七巷的马鞍墙是什么？', src: null }],
@@ -10783,6 +10784,12 @@ function parseHash() {
   const h = (location.hash || '#/map').replace(/^#\/?/, '');
   const parts = h.split('/');
   S.view = parts[0] || 'map';
+  if (S.view === 's') {
+    const idx = SITES.findIndex(x => x.slug === parts[1]);
+    if (idx >= 0) { S.site = idx; try { save(); } catch (e) {} }
+    S.view = 'map';
+    return;
+  }
   if (S.view === 'share') {
     const idx = SITES.findIndex(s => s.slug === parts[1]);
     if (idx >= 0) S.site = idx;
@@ -10913,23 +10920,42 @@ function amapView(s) {
   return 'https://www.amap.com/search?query=' + encodeURIComponent(s.name);
 }
 function geoLocate() {
-  if (!navigator.geolocation) { toast('这台设备没有定位，可在顶部手动选街区'); return; }
+  if (!navigator.geolocation) {
+    toast('这台设备不支持定位，请在顶部搜索或手动选择街区');
+    return;
+  }
   toast('正在定位，找最近的街区…');
   navigator.geolocation.getCurrentPosition(pos => {
     const la = pos.coords.latitude, lo = pos.coords.longitude;
     let best = { i: S.site, km: Infinity };
     SITES.forEach((s, i) => {
+      if (!s.coords || !s.coords[0] || !s.coords[1]) return;
       const d = haversine(la, lo, s.coords[1], s.coords[0]);
       if (d < best.km) best = { i, km: d };
     });
+    if (!Number.isFinite(best.km)) {
+      toast('当前街区缺少坐标，请在顶部手动选择');
+      return;
+    }
     S.site = best.i; save(); applySeason();
     if (S.view !== 'map' && S.view !== 'poi') S.view = 'map';
     parseHash(); render();
     const km = best.km < 10 ? best.km.toFixed(1) : Math.round(best.km);
     record('出行', '定位到 ' + site().name, '约 ' + km + ' 公里', null);
     toast((best.km < 2 ? '你就在 ' + site().name + '，' : '最近的街区是 ' + site().name + '（约 ' + km + ' 公里），') + '背景与讲解已切换');
-  }, () => {
-    toast('没有拿到定位（可能未开启权限），可在顶部手动选街区');
+  }, err => {
+    const msg = err && err.code === 1
+      ? '定位权限未开启。可在浏览器设置中允许定位，或直接搜索街区。'
+      : err && err.code === 3
+        ? '定位超时。请到开阔处重试，或直接搜索街区。'
+        : '暂时无法获取位置，可在顶部搜索或手动选择街区。';
+    toast(msg);
+    const notice = document.getElementById('locNotice');
+    if (notice) {
+      notice.hidden = false;
+      const small = notice.querySelector('small');
+      if (small) small.textContent = msg;
+    }
   }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
 }
 function seasonLead() {
@@ -11034,23 +11060,64 @@ function vPersonal() {
   </div>`;
 }
 /* ===== 首页：地图 ===== */
+function walkMin(m) { return Math.max(1, Math.round((m || 0) / 70)); }
+function tripSnapshot(st) {
+  const pois = st.pois || [], routes = st.routes || [];
+  const walk = pois.reduce((a, p) => a + (p.dist || 0), 0);
+  const audio = Math.round(pois.reduce((a, p) => a + (p.dur || 0), 0) / 60);
+  const r0 = routes[0] || {};
+  const fromRoute = (r0.stops || []).map(id => pois.find(p => p.id === id)).filter(Boolean).slice(0, 3);
+  const must = fromRoute.length ? fromRoute : pois.slice().sort((a, b) => (b.dur || 0) - (a.dur || 0)).slice(0, 3);
+  return { count: pois.length, min: r0.min || 0, routeCount: routes.length, walk, audio, must };
+}
 function vMap() {
   const st = site();
   const q = S.search.trim();
   let list = st.pois.filter(p => (S.cat === '全部' || p.cat === S.cat) && (!q || (p.name + p.hook + p.cat).includes(q)));
+  if (S.poiSort === 'near') list = list.slice().sort((a, b) => (a.dist || 0) - (b.dist || 0));
   const mapPois = st.pois.slice(0, 6);
+  const snap = tripSnapshot(st);
+  const guide = S.splashDone ? '' : `<section class="quick-guide" aria-label="第一次使用三步引导">
+    <div class="quick-step"><em>01</em><b>选街区</b><small>顶部搜索城市、街区或景点；也可以点“定位”找最近街区。</small></div>
+    <div class="quick-step"><em>02</em><b>听讲解</b><small>点下方讲解点或地图标记，进入后可播放、看照片和导航。</small></div>
+    <div class="quick-step"><em>03</em><b>走路线</b><small>进入“路线”选择主题，按当前站点和下一步提示步行打卡。</small></div>
+  </section>`;
   return `<div class="wrap">
     <p class="kicker">MAP · 街区导览</p>
-    <h1>${esc(st.name)}</h1>
-    <p class="lead">${esc(seasonLead())}</p>
+    <div class="map-head">
+      <div>
+        <h1 style="margin:0">${esc(st.name)}</h1>
+        <small class="map-area">${esc(st.province)} · ${esc(st.city)} · ${esc(st.area)}</small>
+      </div>
+      <span class="map-actions">
+        <button class="btn sm ghost" data-act="shareSite">↗ 分享街区</button>
+        <button class="btn sm ghost" data-act="focusSearch">换个街区</button>
+      </span>
+    </div>
+    <p class="lead" style="margin-top:8px">${esc(seasonLead())}</p>
+    ${guide}
+
+    <section class="card trip-snap" aria-label="行前速览">
+      <div class="ts-head"><p class="label" style="margin:0">行前速览 · 到这儿先看什么</p><span class="demo-badge">估算</span></div>
+      <div class="ts-grid">
+        <div><b>${snap.count} 处</b><span>讲解点</span></div>
+        <div><b>${snap.min} 分钟</b><span>主线走完</span></div>
+        <div><b>${snap.walk} 米</b><span>点间步行</span></div>
+        <div><b>${snap.audio} 分钟</b><span>讲解总时长</span></div>
+      </div>
+      <p class="ts-must"><b>只留半小时</b>，先看这 ${snap.must.length} 处：
+        ${snap.must.map(p => `<button class="chip" data-act="poi" data-id="${p.id}">${p.dist}m · ${esc(p.name)}</button>`).join('')}
+      </p>
+      <p class="ts-tip">开放时间、门票和入口位置以现场公告为准；步行可直接点“导航到街区”，或在地图页逐个点开讲解点看导航。</p>
+    </section>
 
     <div class="card" style="padding:10px">
       <label class="field" style="margin:0 0 8px;display:flex;align-items:center;gap:8px">
         <span style="font-size:14px">🔍</span>
-        <input id="mapSearch" data-act="search" value="${esc(S.search)}" placeholder="搜索讲解点 / 路线 / 关键词" style="flex:1;height:38px">
+        <input id="mapSearch" data-act="search" value="${esc(S.search)}" placeholder="搜索当前街区的讲解点，如“茶馆”“大门”" aria-label="搜索当前街区讲解点" style="flex:1;height:38px">
       </label>
       <div class="qmap"${S.mapMode === '3d' ? ' style="height:48vh;min-height:320px"' : ''}>
-        <div class="badge" style="z-index:5">${st.pois.length} 处讲解 · ${esc(st.tag)}
+        <div class="badge" style="z-index:5">${list.length === st.pois.length ? st.pois.length + ' 处讲解' : list.length + ' / ' + st.pois.length + ' 处讲解'} · ${esc(st.tag)}
           <button data-act="maptoggle" style="margin-left:6px;border:1px solid var(--line);background:var(--paper);border-radius:4px;padding:1px 7px;font-size:11px;cursor:pointer;color:var(--ink)">${S.mapMode === '3d' ? '切到 2D' : '切到 3D'}</button>
         </div>
         ${S.mapMode === '3d' ? '<div id="qmap3d" style="position:absolute;inset:0"></div>' : '<div class="map-zoom"><button data-act="zoomIn" aria-label="放大">＋</button><button data-act="zoomOut" aria-label="缩小">－</button><button data-act="zoomReset" aria-label="复位">⟳</button></div>' + mapSVG(st)}
@@ -11061,39 +11128,47 @@ function vMap() {
         <span><i class="lg-building"></i>建筑</span>
         <span><i class="lg-poi"></i>讲解点</span>
         <span><i class="lg-me"></i>你</span>
-        <em class="lg-hint">滚轮 / 双指缩放 · 拖动平移</em>
+        <em class="lg-hint">单指拖动 · 双指缩放；也可用右下角按钮</em>
       </div>
       <div class="chips" style="margin-top:10px">${CATS.map(c => `<button class="chip ${S.cat === c ? 'on' : ''}" data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>
     </div>
 
     <div class="card">
       <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <p class="label" style="margin:0">附近讲解点 · ${list.length}</p>
+        <p class="label" style="margin:0">街区讲解点 · ${list.length} 个</p>
         <span class="nav-actions">
-          <a class="btn sm ghost" href="${amapNav(st)}" target="_blank" rel="noopener">🧭 高德导航</a>
-          <button class="btn sm ghost" data-act="locate">📍 定位并切换街区</button>
+          <button class="btn sm ghost" data-act="poiSort">${S.poiSort === 'near' ? '按距离 ✓' : '按距离排序'}</button>
+          <a class="btn sm ghost" href="${amapNav(st)}" target="_blank" rel="noopener">🧭 导航到街区</a>
+          <button class="btn sm ghost" data-act="locate">📍 定位并切换</button>
         </span>
+      </div>
+      <div class="loc-notice" id="locNotice" hidden>
+        <div><b>定位没成功？</b><small>可以直接搜索城市或街区，也可以使用高德导航手动前往。</small></div>
+        <button type="button" data-act="locate">重试</button>
       </div>
       ${list.length ? list.map(p => `
         <div class="row">
           <span class="no" style="border-color:${p.color};color:${p.color}">${esc(p.cat)}</span>
           <div class="t"><b>${esc(p.name)}</b><small>${esc(p.hook)}</small></div>
-          <span class="muted mono">${p.dist}m</span>
+          <span class="muted mono" title="步行约 ${walkMin(p.dist)} 分钟">${p.dist}m</span>
           <button class="btn sm" data-act="poi" data-id="${p.id}">进 ›</button>
         </div>`).join('') : `<div class="empty">没有匹配的讲解点，换个关键词试试。</div>`}
+      <p class="ts-tip" style="margin:10px 0 0">距离是相对街区中心的估算，实际步行以高德导航为准。</p>
     </div>
 
     <div class="grid g3" style="margin-top:6px">
-      <button class="card quick" data-act="go" data-view="routes"><b>主题路线</b><small>按建筑 / 市井 / 名人成线</small></button>
-      <button class="card quick" data-act="go" data-view="qa"><b>问一问</b><small>街区知识问答</small></button>
-      <button class="card quick" data-act="go" data-view="recognize"><b>拍照识别</b><small>认出建筑构件</small></button>
+      <button class="card quick" data-act="go" data-view="routes"><b>主题路线</b><small>看起点、终点、用时和下一站</small></button>
+      <button class="card quick" data-act="go" data-view="qa"><b>问一问</b><small>不知道怎么逛？直接提问</small></button>
+      <button class="card quick" data-act="go" data-view="recognize"><b>拍照识别</b><small>当前为演示识别，结果仅供参考</small></button>
     </div>
-    <div class="foot"><span>纯在线 · 移动优先 · 点链接即用</span><nav><button data-act="about">关于 / 隐私</button></nav></div>
+    <div class="foot"><span>收藏、打卡和进度保存在当前设备；清除浏览器数据会丢失。</span><nav><button data-act="about">关于 / 隐私 / 纠错</button></nav></div>
   </div>`;
 }
 
 function mapSVG(st) {
-  const pois = st.pois.slice(0, 6);
+  const f = st.pois.filter(p => (S.cat === '全部' || p.cat === S.cat) &&
+    (!S.search.trim() || (p.name + p.hook + p.cat).includes(S.search.trim())));
+  const pois = (f.length ? f : st.pois).slice(0, 6);
   const positions = [[92,158],[150,206],[330,128],[205,96],[322,160],[118,54]];
   return `<svg viewBox="0 0 400 240" role="img" aria-label="${esc(st.name)} 街区图">
     <rect width="400" height="240" fill="var(--qb)"/>
@@ -11256,7 +11331,11 @@ function initAMap3D(hostId) {
   window.addEventListener('keyup', (e) => onKey(e, false));
   // POI 标记：按 px 示意坐标近似落位到街区中心周边
   const SPX = 0.0072, SPY = 0.0050;
-  st.pois.slice(0, 14).forEach((p, i) => {
+  const filtered = st.pois.filter(p => (S.cat === '全部' || p.cat === S.cat) &&
+    (!S.search.trim() || (p.name + p.hook + p.cat).includes(S.search.trim())));
+  const shown = (filtered.length ? filtered : st.pois).slice(0, 14);
+  window.__m3dMarkers = {};
+  shown.forEach((p, i) => {
     const px = p.px || [90 + (i % 4) * 78, 60 + Math.floor(i / 4) * 55];
     const lng = center[0] + (px[0] - 200) / 400 * SPX;
     const lat = center[1] - (px[1] - 120) / 240 * SPY;
@@ -11269,9 +11348,20 @@ function initAMap3D(hostId) {
     } catch (err) { return; }
     marker.on('click', () => go('poi', p.id));
     map.add(marker);
+    window.__m3dMarkers = window.__m3dMarkers || {};
+    window.__m3dMarkers[p.id] = marker;
   });
+  const filterOn = S.cat !== '全部' || !!S.search.trim();
+  if (filterOn) {
+    try {
+      const ms = shown.map(p => window.__m3dMarkers && window.__m3dMarkers[p.id]).filter(Boolean);
+      if (ms.length === 1) { map.setZoom(17); map.setCenter(ms[0].getPosition()); }
+      else if (ms.length > 1) { map.setFitView(ms, false, [50, 50, 50, 50]); }
+    } catch (e) {}
+  }
   let rot = 0, pit = 55;
-  function reset() { rot = 0; pit = 55; map.setRotation(0); map.setPitch(55); map.setZoom(16); map.setCenter(center); }
+  const baseZoom = filterOn ? (shown.length <= 3 ? 17 : 16) : 16;
+  function reset() { rot = 0; pit = 55; map.setRotation(0); map.setPitch(55); map.setZoom(baseZoom); map.setCenter(center); }
   const M = { raf: 0, map: map, reset: reset, dispose: disposeMap3D };
   window.M3D = M;
   function step() {
@@ -11701,7 +11791,8 @@ function vPoi() {
         <button class="btn sm ghost" data-act="audseek" data-d="15">+15s</button>
         <span class="muted">保持页面在前台收听</span>
       </div>
-      <p class="subtitle" id="subtitle">${playing ? '正在播放：' + esc(p.hook) : '点「播放」开始听讲解（演示音频）。'}</p>
+      <p class="subtitle" id="subtitle">${playing ? '正在播放：' + esc(p.hook) : '点「播放」开始听讲解（当前为演示音频，正式音源接入后可播放真实讲解）。'}</p>
+      <div class="audio-note"><span class="demo-badge">演示</span><span>当前进度按页面内计时器模拟；离开页面或刷新后不会继续播放。</span></div>
     </div>
 
     <div class="card"><p class="label">为什么重要</p><p class="prose">${esc(p.why)}</p></div>
@@ -11711,7 +11802,11 @@ function vPoi() {
       <button class="btn ghost" data-act="go" data-view="recognize">📷 拍照识别</button>
       <button class="btn ghost" data-act="askPoi" data-id="${p.id}">❓ 问一问</button>
     </div>
-    <a class="btn wide" href="${amapNav(st, p.name)}" target="_blank" rel="noopener" style="margin-bottom:8px">🧭 高德导航到「${esc(p.name)}」</a>
+    <a class="btn wide" href="${amapNav(st, p.name)}" target="_blank" rel="noopener" style="margin-bottom:8px">🧭 用高德步行导航到「${esc(p.name)}」</a>
+    <div class="loc-notice" id="locNotice" hidden>
+      <div><b>定位没成功？</b><small>可以直接使用上方高德导航，或在顶部搜索城市、街区后手动切换。</small></div>
+      <button type="button" data-act="locate">重试定位</button>
+    </div>
     <button class="btn wide" data-act="checkin" data-id="${p.id}">到达了，记一笔</button>
     <button class="btn ghost wide" data-act="shareThis" data-id="${p.id}" style="margin-top:8px">↗ 把这讲解分享给朋友</button>
 
@@ -11737,44 +11832,88 @@ function vRoutes() {
   return `<div class="wrap">
     <p class="kicker">ROUTES · 主题路线</p>
     <h1>按主题走一条线</h1>
-    <p class="lead">每条线按脚程排好顺序，点开就能逐站听讲解。</p>
-    ${st.routes.map(r => `
+    <p class="lead">每条线都标明起点、终点、预计用时和站点顺序；点开后可按“当前站—下一站”走。</p>
+    ${st.routes.map(r => {
+      const stops = r.stops.map(id => poi(id)).filter(Boolean);
+      const start = stops[0]?.name || '待确认';
+      const end = stops[stops.length - 1]?.name || '待确认';
+      return `
       <div class="card route-card">
         <div class="rc-top">
           <span class="rc-theme" style="background:${CAT_COLOR[r.theme] || '#6f5140'}">${esc(r.theme)}</span>
           <b>${esc(r.name)}</b>
-          <span class="muted mono">${r.min} 分钟 · ${r.stops.length} 站</span>
+          <span class="muted mono">${r.min} 分钟 · ${stops.length} 站</span>
         </div>
         <p class="prose">${esc(r.desc)}</p>
-        <div class="rc-stops">${r.stops.map((id, i) => { const p = poi(id); return p ? `<span>${i + 1}. ${esc(p.name)}</span>` : ''; }).join('')}</div>
-        <button class="btn sm" data-act="route" data-id="${r.id}">查看并开始 ›</button>
-      </div>`).join('')}
-    <div class="foot"><span>路线顺序可按脚程与客流自动重排（接入后端后）</span></div>
+        <div class="route-summary">
+          <div><b>${esc(start)}</b><span>起点</span></div>
+          <div><b>${esc(end)}</b><span>终点</span></div>
+          <div><b>${r.min} 分钟</b><span>建议用时</span></div>
+        </div>
+        <div class="rc-stops">${stops.map((p, i) => `<span>${i + 1}. ${esc(p.name)}</span>`).join('')}</div>
+        <button class="btn sm" data-act="route" data-id="${r.id}">查看路线并开始 ›</button>
+      </div>`;
+    }).join('')}
+    <div class="foot"><span>路线为建议顺序；实际开放、施工和步行距离请以现场及高德导航为准。</span></div>
   </div>`;
 }
 
 /* ===== 路线详情 ===== */
+function routeProgressKey(r) { return 'xm3.routeProgress.' + r.id; }
+function getRouteProgress(r) {
+  try {
+    const raw = parseInt(localStorage.getItem(routeProgressKey(r)) || '0', 10);
+    return Number.isFinite(raw) ? Math.max(0, Math.min(r.stops.length - 1, raw)) : 0;
+  } catch (e) { return 0; }
+}
+function setRouteProgress(r, idx) {
+  try { localStorage.setItem(routeProgressKey(r), String(idx)); } catch (e) {}
+}
 function vRoute() {
   const r = route(S.routeId);
   if (!r) return vRoutes();
   const stops = r.stops.map(id => poi(id)).filter(Boolean);
+  if (!stops.length) return vRoutes();
+  const current = getRouteProgress(r);
+  const curP = stops[current] || stops[0];
+  const nextP = stops[current + 1];
+  const startP = stops[0];
+  const endP = stops[stops.length - 1];
+  const pct = Math.round((current / Math.max(1, stops.length - 1)) * 100);
   return `<div class="wrap">
     ${crumb('路线 · ' + r.theme, 'routes')}
     <p class="kicker">ROUTE · ${esc(r.theme)}</p>
     <h1>${esc(r.name)}</h1>
     <p class="lead">${esc(r.desc)} · 约 ${r.min} 分钟 · ${stops.length} 站</p>
+
+    <div class="route-summary" aria-label="路线概览">
+      <div><b>${esc(startP.name)}</b><span>起点</span></div>
+      <div><b>${esc(endP.name)}</b><span>终点</span></div>
+      <div><b>${r.min} 分钟</b><span>建议步行</span></div>
+    </div>
+
+    <div class="route-next" aria-live="polite">
+      <b>当前第 ${current + 1} / ${stops.length} 站：${esc(curP.name)}</b>
+      <small>${esc(curP.hook)}</small>
+      ${nextP ? `<div style="margin-top:8px"><button class="btn sm" data-act="poi" data-id="${curP.id}">听这一站</button>
+        <button class="btn sm ghost" data-act="routeNext" data-id="${r.id}">完成并去下一站</button></div>`
+        : `<div style="margin-top:8px"><button class="btn sm" data-act="poi" data-id="${curP.id}">听最后一站</button>
+        <button class="btn sm ghost" data-act="routeFinish" data-id="${r.id}">标记走完</button></div>`}
+    </div>
+    <div class="route-progress" aria-label="路线进度"><i style="width:${pct}%"></i></div>
+
     ${stops.map((p, i) => `
-      <div class="row">
+      <div class="row ${i === current ? 'current' : ''}">
         <span class="no">${i + 1}</span>
-        <div class="t"><b>${esc(p.name)}</b><small>${esc(p.hook)}</small></div>
+        <div class="t"><b>${esc(p.name)}${i === current ? ' · 当前' : ''}</b><small>${esc(p.hook)}</small></div>
         <span class="muted mono">${p.dist}m</span>
         <button class="btn sm ghost" data-act="poi" data-id="${p.id}">听 ›</button>
       </div>`).join('')}
     <div class="grid g2" style="gap:10px;margin-top:12px">
-      <button class="btn" data-act="poi" data-id="${stops[0] ? stops[0].id : ''}">从第一站开始</button>
+      <button class="btn" data-act="poi" data-id="${startP.id}">从第一站开始</button>
       <button class="btn ghost" data-act="sharecard">生成出行卡</button>
     </div>
-    <div class="foot"><span>走完可在「我的」查看你的旅游出行记录</span></div>
+    <div class="foot"><span>进度只保存在当前设备；走完可在「我的」查看出行记录</span></div>
   </div>`;
 }
 
@@ -11787,7 +11926,7 @@ function vMine() {
   return `<div class="wrap">
     <p class="kicker">MINE · 我的</p>
     <h1>我的出行手账</h1>
-    <p class="lead">登录后可云同步；未登录只存在这台设备。</p>
+    <p class="lead">收藏、打卡和路线进度默认只保存在这台设备；清理浏览器数据或换设备后不会自动同步。</p>
 
     <div class="card user">
       <div class="who">
@@ -11858,7 +11997,7 @@ function vQa() {
   return `<div class="wrap">
     <p class="kicker">ASK · 街区问答</p>
     <h1>问一问这条街</h1>
-    <p class="lead">回答附来源词条；未命中会提示「暂未收录」。</p>
+    <p class="lead">回答附来源词条；未命中时会明确提示暂未收录，不会编造答案。</p>
     <div class="card qa-box">
       <div class="qa-list">
         ${S.qaMsgs.map(m => m.role === 'bot'
@@ -11880,7 +12019,7 @@ function vRecognize() {
   return `<div class="wrap">
     <p class="kicker">LENS · 拍照识别</p>
     <h1>认一认建筑构件</h1>
-    <p class="lead">移动端调摄像头，桌面端上传图片；识别为演示结果。</p>
+    <p class="lead">移动端可调起摄像头，桌面端可上传图片。当前为演示识别，结果只用于体验，不代表真实图像识别。</p>
     <div class="card recog">
       <label class="drop">
         <input type="file" accept="image/*" capture="environment" data-act="pickimg" style="display:none">
@@ -11894,7 +12033,7 @@ function vRecognize() {
         <button class="btn sm" data-act="poi" data-id="${r.poi}">打开讲解 ›</button>
       </div>` : `<div class="empty">还没有识别结果。</div>`}
     </div>
-    <div class="foot"><span>接入后端后替换为真实识别接口</span></div>
+    <div class="foot"><span>正式上线需接入真实识别接口，并在结果中展示模型版本、置信度和纠错入口</span></div>
   </div>`;
 }
 
@@ -11942,13 +12081,83 @@ function vAbout() {
     <h1>关于巷陌</h1>
     <p class="lead">「没有讲解、没有导游的街，我们来讲。」</p>
     <div class="card"><h3>这是什么</h3><p class="prose">巷陌面向全国「缺讲解、缺导游」的人文街区与古镇：宽窄巷子、锦里、平江路、磁器口、三坊七巷、中央大街……打开链接即用，走到哪讲到哪，替你把建筑、人物与市井读出声来。</p></div>
-    <div class="card"><h3>怎么用</h3><ol class="prose"><li>顶部切换街区；在「地图」选讲解点，或点圆点。</li><li>进入讲解点听音频、看「为什么重要」「值得看」。</li><li>按「路线」成线走，走完在「我的」看过去三十条旅游出行。</li></ol></div>
-    <div class="card"><h3>隐私与数据</h3><p class="prose">演示环境不需要注册即可浏览；出行记录、收藏仅保存在你这台设备的浏览器本地（localStorage），清理缓存会清空。定位与摄像头只在用到时申请，拒绝也可正常浏览与听讲解。</p></div>
-    <div class="card"><h3>说明</h3><p class="prose">本页为前端演示：音频为模拟播放器，登录为演示账号，识别为示例结果；接入后端后可替换为真实接口（见 api.js 的 ENDPOINTS）。</p></div>
+    <div class="card"><h3>怎么用</h3><ol class="prose"><li>在顶部搜索城市、街区或景点；也可以点“定位”找最近街区。</li><li>在地图或讲解点列表中选择一个点，进入后可播放讲解、查看照片、导航和打卡。</li><li>进入“路线”查看起点、终点、预计用时、当前站点和下一站；进度只保存在当前设备。</li></ol></div>
+    <div class="card"><h3>隐私与数据</h3><p class="prose">演示环境不需要注册即可浏览；收藏、打卡、路线进度、出行记录和照片主要保存在你这台设备的浏览器本地（localStorage）。清理浏览器数据、更换设备或使用无痕模式时，可能无法保留这些内容。定位与摄像头只在用到时申请，拒绝也可手动搜索街区或浏览内容。</p></div>
+    <div class="card"><h3>内容纠错</h3><p class="prose">街区开放时间、门票、地址、步行距离、讲解文字和路线顺序可能变化。发现错误时，请记录街区名称、讲解点名称、问题类型和截图，通过页面底部“关于 / 隐私 / 纠错”或项目仓库反馈；正式上线后建议接入可提交、可追踪的纠错表单。</p></div>
+    <div class="card"><h3>说明</h3><p class="prose">本页为前端演示：音频为模拟播放器，登录为演示账号，拍照识别为示例结果；接入后端后可替换为真实音频、识别、账号、收藏同步和内容审核接口（见 api.js 的 ENDPOINTS）。</p></div>
     <button class="btn ghost wide" data-act="splashAgain" style="margin-top:10px">重新显示欢迎页</button>
+    <button class="btn ghost wide" data-act="feedback" style="margin-top:8px">提交内容纠错或使用问题</button>
     <div class="foot"><span>巷陌 · 全国人文街区导览 · 演示版</span><nav><button data-act="go" data-view="map">回到地图</button></nav></div>
   </div>`;
 }
+
+/* ===== 内容纠错 / 使用反馈 ===== */
+function openFeedback() {
+  const mask = document.createElement('div');
+  mask.className = 'mask';
+  mask.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle">
+    <button class="modal-close" data-act="closeModal" aria-label="关闭">×</button>
+    <p class="kicker">FEEDBACK</p>
+    <h2 id="feedbackTitle">内容纠错或使用问题</h2>
+    <p class="lead">当前演示版不会自动上传。你可以先复制问题文本，后续接入反馈接口后可直接提交。</p>
+    <label class="field">问题类型
+      <select id="fbType">
+        <option>地址 / 开放时间 / 门票错误</option>
+        <option>讲解内容或历史信息有误</option>
+        <option>路线顺序 / 距离 / 用时不准</option>
+        <option>定位、导航或地图异常</option>
+        <option>音频、字幕或播放异常</option>
+        <option>页面显示、按钮或手机适配问题</option>
+        <option>其他建议</option>
+      </select>
+    </label>
+    <label class="field">具体说明
+      <textarea id="fbText" rows="5" placeholder="请写清街区、讲解点、发生了什么，以及你期望的结果。"></textarea>
+    </label>
+    <label class="field">联系方式（选填）
+      <input id="fbContact" type="text" placeholder="邮箱 / 微信，仅用于后续核对" />
+    </label>
+    <div class="grid g2" style="gap:10px;margin-top:10px">
+      <button class="btn" data-act="copyFeedback">复制反馈文本</button>
+      <button class="btn ghost" data-act="closeModal">取消</button>
+    </div>
+  </div>`;
+  document.body.appendChild(mask);
+  const first = mask.querySelector('select');
+  setTimeout(() => first && first.focus(), 50);
+  mask.addEventListener('click', e => { if (e.target === mask) mask.remove(); });
+}
+function copyFeedback() {
+  const type = $('#fbType')?.value || '';
+  const text = $('#fbText')?.value.trim() || '';
+  const contact = $('#fbContact')?.value.trim() || '';
+  const st = site();
+  const payload = `【巷陌反馈】\n类型：${type}\n街区：${st.name}（${st.city} · ${st.area}）\n页面：${location.href}\n问题：${text || '（未填写）'}\n联系方式：${contact || '（未填写）'}`;
+  const done = () => toast('反馈文本已复制，可粘贴到仓库 Issue 或客服渠道');
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(payload).then(done).catch(() => fallbackCopy(payload, done));
+  else fallbackCopy(payload, done);
+}
+function fallbackCopy(text, done) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); done(); } catch (e) { toast('复制失败，请手动选择文本'); }
+  ta.remove();
+}
+
+/* 弹层键盘：Esc 关闭、焦点回到触发元素 */
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const masks = document.querySelectorAll('.mask');
+  const last = masks[masks.length - 1];
+  if (!last) return;
+  const trigger = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.act;
+  last.remove();
+  if (trigger) {
+    const btn = document.querySelector('[data-act="' + trigger + '"]');
+    if (btn) btn.focus();
+  }
+});
 
 /* ===== 分享：链接 + 二维码弹层 ===== */
 function shareLink(p) {
@@ -11989,6 +12198,45 @@ function copyShare() {
   const input = document.getElementById('shareLink');
   const text = input ? input.value : location.href;
   const done = () => toast('链接已复制，发给朋友即可直达这段讲解');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => { if (input) { input.select(); document.execCommand('copy'); done(); } });
+  } else if (input) {
+    input.select(); document.execCommand('copy'); done();
+  }
+}
+
+/* ===== 分享整条街区 ===== */
+function siteShareLink() {
+  const base = (location.origin && location.origin !== 'null')
+    ? location.origin + location.pathname
+    : 'file://' + location.pathname;
+  return base + '#/s/' + site().slug;
+}
+function shareSiteSheet() {
+  const st = site();
+  const link = siteShareLink();
+  const qrUrl = qrDataURL(link);
+  const mask = document.createElement('div');
+  mask.className = 'mask';
+  mask.dataset.act = 'closeSiteShare';
+  mask.innerHTML = `<div class="modal share-sheet" data-stop="1">
+    <div class="helpHead"><b>把「${esc(st.name)}」发给同行的人</b><em>SHARE</em><button style="margin-left:auto" data-act="closeSiteShare">✕</button></div>
+    <p class="muted" style="margin:6px 0 10px">对方打开就落在同一条街区：讲解点、路线和地图都能直接看。集合、分头逛街时很有用。</p>
+    ${qrUrl ? `<div class="share-qr"><img alt="街区分享二维码" src="${qrUrl}"></div>` : ''}
+    <label class="field"><span>街区链接</span><input id="siteShareLink" readonly value="${esc(link)}"></label>
+    <div class="grid g2" style="gap:8px;margin-top:10px">
+      <button class="btn" data-act="copySiteShare">复制链接</button>
+      <button class="btn ghost" data-act="sysSiteShare">用系统分享</button>
+    </div>
+  </div>`;
+  mask.addEventListener('click', e => { if (e.target === mask) mask.remove(); });
+  document.body.appendChild(mask);
+  record('出行', '分享街区：' + st.name, st.city, null);
+}
+function copySiteShare() {
+  const input = document.getElementById('siteShareLink');
+  const text = input ? input.value : siteShareLink();
+  const done = () => toast('街区链接已复制，发给同行人即可同一条街');
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(done).catch(() => { if (input) { input.select(); document.execCommand('copy'); done(); } });
   } else if (input) {
@@ -12070,7 +12318,13 @@ let toastTimer = null;
 function toast(msg) {
   const t = $('#toast'); if (!t) return;
   t.textContent = msg; t.classList.add('on');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1800);
+  const live = $('#liveRegion'); if (live) live.textContent = msg;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2200);
+}
+function announce(msg) {
+  const live = $('#liveRegion');
+  if (live) live.textContent = '';
+  requestAnimationFrame(() => { if (live) live.textContent = msg; });
 }
 
 /* ===== 问答回答 ===== */
@@ -12108,7 +12362,30 @@ document.addEventListener('click', e => {
       go('poi', id); break;
     }
     case 'route': record('路线', '查看路线：' + (route(id) || {}).name, '', { type: 'route', id }); go('route', id); break;
+    case 'routeNext': {
+      const r = route(id);
+      if (!r) break;
+      const cur = getRouteProgress(r);
+      const next = Math.min(r.stops.length - 1, cur + 1);
+      setRouteProgress(r, next);
+      const p = poi(r.stops[next]);
+      record('路线', '继续路线：' + r.name, p ? '下一站 ' + p.name : '', { type: 'route', id });
+      render();
+      toast(p ? '已到第 ' + (next + 1) + ' 站：' + p.name : '已更新路线进度');
+      break;
+    }
+    case 'routeFinish': {
+      const r = route(id);
+      if (!r) break;
+      setRouteProgress(r, r.stops.length - 1);
+      record('路线', '走完路线：' + r.name, r.stops.length + ' 站', { type: 'route', id });
+      render();
+      toast('路线已完成，可在「我的」查看记录');
+      break;
+    }
     case 'cat': S.cat = el.dataset.c; render(); break;
+    case 'poiSort': S.poiSort = (S.poiSort === 'near' ? 'default' : 'near'); render(); break;
+    case 'focusSearch': { const i = $('#siteSearch'); if (i) { i.focus(); i.select(); i.dispatchEvent(new Event('focus')); } break; }
     case 'catTag': S.catTag = el.dataset.c; render(); break;
     case 'pickSite': {
       S.site = parseInt(el.dataset.i, 10) || 0; save(); applySeason();
@@ -12155,7 +12432,10 @@ document.addEventListener('click', e => {
     }
     case 'logout': S.logged = false; S.nick = '游客'; save(); record('系统', '退出登录', '', null); render(); toast('已退出'); break;
     case 'sharecard': shareCard(); break;
+    case 'copyFeedback': copyFeedback(); break;
+    case 'closeModal': { const ms = document.querySelectorAll('.mask'); ms.forEach(m => m.remove()); break; }
     case 'locate': geoLocate(); break;
+    case 'feedback': openFeedback(); break;
     case 'about': go('about'); break;
     case 'season': seasonSheet(); break;
     case 'closeSeason': { const ms = $('.mask'); if (ms) ms.remove(); break; }
@@ -12190,6 +12470,16 @@ document.addEventListener('click', e => {
       break;
     }
     case 'splashGo': dismissSplash(); break;
+    case 'shareSite': shareSiteSheet(); break;
+    case 'closeSiteShare': { const m = document.querySelector('.mask'); if (m) m.remove(); break; }
+    case 'copySiteShare': copySiteShare(); break;
+    case 'sysSiteShare': {
+      const el = document.getElementById('siteShareLink');
+      const url = el ? el.value : siteShareLink();
+      if (navigator.share) navigator.share({ title: '巷陌 · ' + site().name, url }).catch(() => {});
+      else copySiteShare();
+      break;
+    }
     case 'shareThis': { const p = poi(id); if (p) shareSheet(p); break; }
     case 'closeShare': { const m = $('.mask'); if (m) m.remove(); break; }
     case 'copyShare': copyShare(); break;
@@ -12469,7 +12759,7 @@ function showSplash(force) {
         <button class="sp-go" data-act="splashGo">进入巷陌 ›</button>
         <label class="sp-pref"><input type="checkbox" id="splashPref" data-act="splashPref" ${showPref ? 'checked' : ''}> 每次打开先显示欢迎页</label>
       </div>
-      <p class="sp-cd"><span id="splashCd">3</span> 秒后自动进入 · 点击任意处跳过</p>
+      <p class="sp-cd"><span id="splashCd">10</span> 秒后自动进入 · 点击任意处跳过</p>
     </div>`;
   document.body.appendChild(el);
   document.body.classList.add('splash-lock');
@@ -12478,7 +12768,7 @@ function showSplash(force) {
     if (ev.target.closest('.sp-pref')) return;
     dismissSplash();
   });
-  let n = 3;
+  let n = 10;
   clearInterval(splashCdTimer);
   splashCdTimer = setInterval(() => {
     n -= 1;
@@ -12530,52 +12820,115 @@ function initSiteSearch() {
   const box = $('#siteResults');
   if (!inp || !box) return;
   const cmpn = (a, b) => String(a || '').localeCompare(String(b || ''), 'zh-Hans-CN');
+  let currentRows = [];
+  let activeIndex = -1;
+  function setActive(idx) {
+    activeIndex = idx;
+    box.querySelectorAll('.it').forEach((el, i) => {
+      el.classList.toggle('on', i === idx);
+      if (i === idx) el.setAttribute('aria-selected', 'true');
+      else el.removeAttribute('aria-selected');
+    });
+    const active = box.querySelector('.it.on');
+    if (active) {
+      inp.setAttribute('aria-activedescendant', active.id);
+      active.scrollIntoView({ block: 'nearest' });
+    } else {
+      inp.removeAttribute('aria-activedescendant');
+    }
+  }
   function renderList(kw) {
     kw = (kw || '').trim();
     const norm = (t) => String(t || '').replace(/[省市区县]/g, '');
     const rows = [];
     SITES.forEach((s, i) => {
       const a = addrOf(s);
-      const parts = [s.name, a.prov, a.shi, a.qu, a.xiang].filter(Boolean);
+      const parts = [s.name, s.city, s.area, a.prov, a.shi, a.qu, a.xiang].filter(Boolean);
       const hay = parts.join(' ');
-      if (!kw || hay.indexOf(kw) >= 0 || norm(hay).indexOf(norm(kw)) >= 0) rows.push({ s, i, a });
+      if (!kw || hay.toLowerCase().indexOf(kw.toLowerCase()) >= 0 || norm(hay).indexOf(norm(kw)) >= 0) rows.push({ s, i, a });
     });
     rows.sort((x, y) =>
       cmpn(x.a.prov, y.a.prov) || cmpn(x.a.shi, y.a.shi) ||
       cmpn(x.a.qu, y.a.qu) || cmpn(x.a.xiang, y.a.xiang) ||
       cmpn(x.s.name, y.s.name));
-    if (!rows.length) {
-      box.innerHTML = '<div class="empty">未找到匹配的省 / 市 / 区 / 景点</div>';
+    currentRows = rows.slice(0, 200);
+    if (!currentRows.length) {
+      box.innerHTML = '<div class="empty">没有找到匹配的城市、街区或景点。可试试“成都”“宽窄”“三坊七巷”，或先在下方选择城市。</div>';
+      inp.removeAttribute('aria-activedescendant');
     } else {
-      box.innerHTML = rows.slice(0, 200).map(({ s, i, a }) => {
+      let prefix = '';
+      if (!kw) {
+        const cnt = {};
+        SITES.forEach(s => { const c = String(s.city || '').split('·')[0].trim(); if (c) cnt[c] = (cnt[c] || 0) + 1; });
+        const hot = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b, 'zh-Hans-CN')).slice(0, 8);
+        prefix = '<div class="site-cities"><span class="sc-t">热门城市</span>' +
+          hot.map(c => `<button type="button" class="sc" data-city="${esc(c)}">${esc(c)}<em>${cnt[c]}</em></button>`).join('') +
+          '</div><div class="site-count">共 ' + SITES.length + ' 个街区，按省市排序</div>';
+      }
+      box.innerHTML = prefix + currentRows.map(({ s, i, a }, idx) => {
         const loc = [a.prov, a.shi, a.qu, a.xiang].filter(Boolean).join(' · ');
-        return '<div class="it" data-i="' + i + '"><b>' + esc(s.name) + '</b>' +
+        const meta = (s.pois ? s.pois.length : 0) + ' 讲解 · ' + (s.routes ? s.routes.length : 0) + ' 路线';
+        return '<div class="it" id="siteOpt' + idx + '" role="option" aria-selected="false" data-i="' + i + '">' +
+          '<b>' + esc(s.name) + '</b><span class="meta">' + esc(meta) + '</span>' +
           '<span class="loc">' + esc(loc) + '</span></div>';
       }).join('');
     }
     box.hidden = false;
+    inp.setAttribute('aria-expanded', 'true');
+    setActive(currentRows.length ? 0 : -1);
   }
   function pick(i) {
+    if (!Number.isInteger(i) || !SITES[i]) return;
     S.site = i; save(); applySeason();
     record('出行', '抵达 ' + site().name, site().city + ' · ' + site().area, null);
     if (S.view === 'poi' || S.view === 'route') S.view = 'map';
     parseHash(); render();
     box.hidden = true; inp.value = ''; inp.blur();
+    inp.setAttribute('aria-expanded', 'false');
+    toast('已切换到 ' + site().name);
   }
   inp.addEventListener('input', () => renderList(inp.value));
   inp.addEventListener('focus', () => renderList(inp.value));
   inp.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      const first = box.querySelector('.it');
-      if (first) pick(parseInt(first.dataset.i, 10));
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (box.hidden) renderList(inp.value);
+      setActive(Math.min(currentRows.length - 1, activeIndex + 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive(Math.max(0, activeIndex - 1));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const row = currentRows[activeIndex >= 0 ? activeIndex : 0];
+      if (row) pick(row.i);
     } else if (e.key === 'Escape') {
-      box.hidden = true; inp.blur();
+      box.hidden = true;
+      inp.setAttribute('aria-expanded', 'false');
+      inp.blur();
     }
   });
   box.addEventListener('click', (e) => {
+    const cityBtn = e.target.closest('.sc');
+    if (cityBtn) {
+      inp.value = cityBtn.dataset.city;
+      renderList(inp.value);
+      inp.focus();
+      return;
+    }
     const it = e.target.closest('.it');
     if (it) pick(parseInt(it.dataset.i, 10));
   });
-  document.addEventListener('click', (e) => { if (!e.target.closest('.site')) box.hidden = true; });
+  box.addEventListener('mouseover', (e) => {
+    const it = e.target.closest('.it');
+    if (!it) return;
+    const idx = Array.from(box.querySelectorAll('.it')).indexOf(it);
+    if (idx >= 0) setActive(idx);
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.site')) {
+      box.hidden = true;
+      inp.setAttribute('aria-expanded', 'false');
+    }
+  });
 }
 initSiteSearch();
