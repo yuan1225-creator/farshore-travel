@@ -225,6 +225,26 @@ h1{font-family:var(--serif);font-weight:700}
 
 /* ===== 自然景观背景 + 毛玻璃（聚焦时世界退后） ===== */
 :root{--bg-photo:radial-gradient(130% 100% at 18% 0%, #f7f2e8 0%, #efe8db 40%, #e4dccb 100%);--glass:rgba(255,252,245,.5);--glass-strong:rgba(255,252,245,.72)}
+/* 街区背景图：按类型分类（12 类，Pexels 可商用实景照片） */
+body[data-bg="village"]{--bg-photo:url('./bg-village.jpg')}
+body[data-bg="heritage"]{--bg-photo:url('./bg-heritage.jpg')}
+body[data-bg="oldtown"]{--bg-photo:url('./bg-oldtown.jpg')}
+body[data-bg="temple"]{--bg-photo:url('./bg-temple.jpg')}
+body[data-bg="ruins"]{--bg-photo:url('./bg-ruins.jpg')}
+body[data-bg="grotto"]{--bg-photo:url('./bg-grotto.jpg')}
+body[data-bg="mountain"]{--bg-photo:url('./bg-mountain.jpg')}
+body[data-bg="garden"]{--bg-photo:url('./bg-garden.jpg')}
+body[data-bg="tomb"]{--bg-photo:url('./bg-tomb.jpg')}
+body[data-bg="greatwall"]{--bg-photo:url('./bg-greatwall.jpg')}
+body[data-bg="museum"]{--bg-photo:url('./bg-museum.jpg')}
+body[data-bg="other"]{--bg-photo:url('./bg-other.jpg')}
+/* 6 个重点街区保留原有实拍背景（优先级高于分类） */
+body[data-site="kuanzhai"]{--bg-photo:url('./site-kuanzhai.jpg')}
+body[data-site="jinli"]{--bg-photo:url('./site-jinli.jpg')}
+body[data-site="pingjiang"]{--bg-photo:url('./site-pingjiang.jpg')}
+body[data-site="ciqikou"]{--bg-photo:url('./site-ciqikou.jpg')}
+body[data-site="sanfang"]{--bg-photo:url('./site-sanfang.jpg')}
+body[data-site="zhongyang"]{--bg-photo:url('./site-zhongyang.jpg')}
 body{background:#e9e4d8}
 body::before{content:"";position:fixed;inset:0;background-image:var(--bg-photo);background-size:cover;background-position:center;z-index:-2;transition:filter .6s ease,transform .6s ease}
 body::after{content:"";position:fixed;inset:0;background:linear-gradient(180deg,rgba(247,243,234,.42),rgba(247,243,234,.78));z-index:-1;transition:opacity .6s}

@@ -10668,6 +10668,9 @@ const route = id => site().routes.find(r => r.id === id);
 const isApprox = s => !!(s && s.approx);
 const approxBadge = (s, cls) => isApprox(s)
   ? `<span class="approx-badge ${cls || ''}" title="坐标为城市/县域级估算，地图落点仅作示意，请勿用于精确导航">≈ 位置示意</span>` : '';
+/* 街区按类型归入 12 类背景图（与 styles.css 的 bg-* 图片对应）；81 个 tag 全覆盖 */
+const TAG_BG = {"古镇":"village","古村":"village","古寨":"village","侗寨":"village","苗寨":"village","羌寨":"village","藏寨碉楼":"village","屯堡":"village","土楼":"village","侨乡":"village","古寨梯田":"village","梯田":"village","碉楼":"village","水乡":"village","武侯":"village","少城":"village","坊巷":"village","百年老街":"village","老街":"village","古巷":"village","古建":"heritage","建筑":"heritage","古建群":"heritage","近代建筑":"heritage","仿古建筑":"heritage","宫殿":"heritage","王府":"heritage","宫苑":"heritage","宅院":"heritage","民居":"heritage","古建园林":"heritage","古建遗址":"heritage","古堡":"heritage","姑苏":"heritage","祭坛":"heritage","历史":"heritage","古城":"oldtown","古都":"oldtown","古商城":"oldtown","城门":"oldtown","关隘":"oldtown","古城古镇":"oldtown","名山古城":"oldtown","园林古城":"oldtown","泉城":"oldtown","水码头":"oldtown","山城建筑":"oldtown","俄式小镇":"oldtown","古城遗址":"oldtown","寺庙":"temple","庙宇":"temple","佛教名山":"temple","道教名山":"temple","道观":"temple","古塔":"temple","名山古寺":"temple","名山古建":"temple","陵庙":"temple","圣迹":"temple","遗址":"ruins","遗址关隘":"ruins","遗址陵寝":"ruins","红色旧址":"ruins","墓葬":"ruins","湖泊陵寝":"ruins","石窟":"grotto","石刻":"grotto","古桥":"grotto","名山":"mountain","山水溶洞":"mountain","水利名山":"mountain","观景":"mountain","名胜":"mountain","皇家园林":"garden","园林":"garden","名湖":"garden","古镇园林":"garden","陵寝":"tomb","陵墓":"tomb","长城":"greatwall","博物馆":"museum"};
+const bgCategory = s => TAG_BG[String((s && s.tag) || '')] || 'other';
 const CATS = ['全部', '建筑', '市井', '名人', '食味', '历史', '观景', '古镇', '古村', '古城', '水乡', '古堡'];
 const SEASONS = [['spring', '春'], ['summer', '夏'], ['autumn', '秋'], ['winter', '冬']];
 const WEATHERS = [['sunny', '晴'], ['rain', '雨'], ['snow', '雪'], ['fog', '雾']];
@@ -10897,7 +10900,7 @@ function applySeason() {
   if (!S.season) S.season = seasonOfMonth();
   if (!S.weather) S.weather = 'sunny';
   document.body.dataset.site = site().slug;
-  document.body.dataset.bg = site().bg || site().slug;
+  document.body.dataset.bg = bgCategory(site());
   document.body.dataset.season = S.season;
   document.body.dataset.weather = S.weather;
   wxStart(S.weather);
