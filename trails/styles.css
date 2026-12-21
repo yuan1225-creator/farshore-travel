@@ -688,3 +688,44 @@ body[data-weather="fog"]::before{filter:brightness(1.03) contrast(.97) saturate(
   .ts-must .chip{max-width:100%}
 }
 
+
+/* ===== 最终层：文字清晰 + 大字标题凸显（覆盖前面所有毛玻璃层） ===== */
+/* 1. 卡片改为接近实底，文字有实底衬托，不再被背景照片透糊 */
+.card,.post,.kpi .k,.product,.modal,.sheet__x,
+.qmap,.qa-box,.share-card,.recog,.user,.route-summary,.quick-step{
+  background:rgba(252,249,242,.95) !important;
+  backdrop-filter:blur(6px) saturate(1.05) !important;
+  -webkit-backdrop-filter:blur(6px) saturate(1.05) !important;
+  border:1px solid rgba(120,110,92,.28) !important;
+  box-shadow:0 6px 20px -16px rgba(15,30,24,.4) !important;
+}
+/* 2. 顶栏/底栏加深，压住背景 */
+.top{background:rgba(247,243,234,.94) !important;backdrop-filter:blur(10px) !important;-webkit-backdrop-filter:blur(10px) !important}
+.tabbar{background:rgba(247,243,234,.96) !important;backdrop-filter:blur(10px) !important;-webkit-backdrop-filter:blur(10px) !important}
+/* 3. 输入框/标签实底 */
+.field input,.field select,.field textarea,.site{background:rgba(255,255,255,.92) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;border:1px solid rgba(120,110,92,.38) !important}
+.field input:focus,.field select:focus,.field textarea:focus{background:#fff !important;box-shadow:0 0 0 3px rgba(169,87,53,.16) !important}
+.chip{background:rgba(255,255,255,.85) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;border:1px solid rgba(120,110,92,.34) !important}
+.chip.on{background:var(--jade) !important;color:#fff !important;border-color:var(--jade) !important}
+/* 4. 辅助文字统一加深加粗 */
+:root{--ink3:#3f4b43}
+.label,.muted,.lead,.field,.small,.map-area{color:#3f4b43 !important;font-weight:600}
+/* 5. 参考图风格：页头大字凸显——粗体 + 白色描边发光，从背景照片里跳出来 */
+.wrap > .kicker + h1,
+.wrap > .kicker + .map-head h1{
+  font-family:var(--serif) !important;
+  font-size:clamp(30px,5vw,46px) !important;
+  font-weight:900 !important;
+  line-height:1.18 !important;
+  letter-spacing:.01em !important;
+  color:#fff8ee !important;
+  -webkit-text-stroke:1.2px rgba(27,46,39,.55);
+  text-shadow:0 2px 0 rgba(27,46,39,.45),0 4px 14px rgba(10,20,15,.55),0 0 30px rgba(255,255,255,.7) !important;
+  margin:2px 0 8px !important;
+}
+.wrap > .kicker{
+  font-weight:800 !important;
+  color:#a95735 !important;
+  text-shadow:0 1px 0 rgba(255,255,255,.9),0 1px 10px rgba(255,255,255,.8) !important;
+}
+.lead{font-size:13.5px !important;line-height:1.7 !important;text-shadow:0 1px 0 rgba(255,255,255,.8),0 0 12px rgba(255,255,255,.7) !important}
