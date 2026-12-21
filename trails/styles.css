@@ -689,45 +689,45 @@ body[data-weather="fog"]::before{filter:brightness(1.03) contrast(.97) saturate(
 }
 
 
-/* ===== 最终层：深色玻璃卡片 + 白字（参考图风格，覆盖前面所有层） ===== */
-/* 1. 卡片改深色半透明玻璃，浮在背景场景上 */
+/* ===== 最终层：雾白玻璃卡片 + 深色字（覆盖前面所有层） ===== */
+/* 1. 卡片改雾白半透明玻璃（比纯白略深的灰白），浮在背景场景上 */
 .card,.post,.kpi .k,.product,.modal,.sheet__x,
 .qmap,.qa-box,.share-card,.recog,.user,.route-summary,.quick-step{
-  background:rgba(22,42,33,.78) !important;
-  backdrop-filter:blur(18px) saturate(1.1) !important;
-  -webkit-backdrop-filter:blur(18px) saturate(1.1) !important;
-  border:1px solid rgba(255,255,255,.26) !important;
+  background:rgba(236,233,224,.86) !important;
+  backdrop-filter:blur(16px) saturate(1.05) !important;
+  -webkit-backdrop-filter:blur(16px) saturate(1.05) !important;
+  border:1px solid rgba(255,255,255,.7) !important;
   border-radius:14px !important;
-  box-shadow:0 16px 38px -24px rgba(4,14,9,.75),inset 0 1px 0 rgba(255,255,255,.14) !important;
-  color:#f4f1e9 !important;
+  box-shadow:0 16px 38px -24px rgba(20,30,25,.5),inset 0 1px 0 rgba(255,255,255,.9) !important;
+  color:#24352c !important;
 }
-/* 2. 卡片内所有文字统一白/浅色（关键：保证文字看得见） */
+/* 2. 卡片内所有文字统一深墨色（雾白底上保证清晰） */
 .card *,.post *,.kpi .k *,.product *,.modal *,.sheet__x *,
 .qmap *,.qa-box *,.share-card *,.recog *,.user *,.route-summary *,.quick-step *{
-  color:#f4f1e9 !important;
-  text-shadow:0 1px 2px rgba(0,0,0,.45) !important;
+  color:#24352c !important;
+  text-shadow:0 1px 0 rgba(255,255,255,.7) !important;
 }
-/* 次要文字用略暗的浅灰，仍有对比 */
+/* 次要文字用中灰，仍有对比 */
 .card .muted,.card .label,.card small,.card time,.card .meta,
 .card .field,.card .crumb,.card .lead,.card .small,.card .fl-line time,
 .card .ba-copy,.card .rc-top .mono,.card .aud-subs .muted{
-  color:#cfd8d0 !important;
+  color:#5b6a60 !important;
 }
-/* 3. 顶栏/底栏也改深色玻璃，整体统一 */
-.top{background:rgba(20,40,31,.90) !important;backdrop-filter:blur(18px) saturate(1.1) !important;-webkit-backdrop-filter:blur(18px) saturate(1.1) !important;border-bottom:1px solid rgba(255,255,255,.18) !important}
-.tabbar{background:rgba(20,40,31,.94) !important;backdrop-filter:blur(18px) !important;-webkit-backdrop-filter:blur(18px) !important;border-top:1px solid rgba(255,255,255,.16) !important}
-.top *,.tabbar *{color:#f4f1e9 !important;text-shadow:0 1px 2px rgba(0,0,0,.4) !important}
-/* 4. 输入框/下拉：深色底白字 */
+/* 3. 顶栏/底栏也改雾白玻璃，整体统一 */
+.top{background:rgba(236,233,224,.93) !important;backdrop-filter:blur(18px) saturate(1.05) !important;-webkit-backdrop-filter:blur(18px) saturate(1.05) !important;border-bottom:1px solid rgba(255,255,255,.7) !important}
+.tabbar{background:rgba(236,233,224,.96) !important;backdrop-filter:blur(18px) !important;-webkit-backdrop-filter:blur(18px) !important;border-top:1px solid rgba(120,110,92,.18) !important}
+.top *,.tabbar *{color:#24352c !important;text-shadow:0 1px 0 rgba(255,255,255,.7) !important}
+/* 4. 输入框/下拉：雾白底深字 */
 .field input,.field select,.field textarea,.site,.top select,.top input{
-  background:rgba(8,24,17,.55) !important;color:#fff !important;
+  background:rgba(255,255,255,.7) !important;color:#24352c !important;
   backdrop-filter:blur(8px) !important;-webkit-backdrop-filter:blur(8px) !important;
-  border:1px solid rgba(255,255,255,.3) !important;
+  border:1px solid rgba(120,110,92,.32) !important;
 }
-.field input::placeholder,.field textarea::placeholder{color:rgba(255,255,255,.6) !important}
-.field input:focus,.field select:focus,.field textarea:focus{background:rgba(8,24,17,.8) !important;box-shadow:0 0 0 3px rgba(224,196,150,.3) !important}
-/* 5. 标签 chip：深色底白字，选中态亮色 */
-.chip{background:rgba(8,24,17,.42) !important;color:#eef4ef !important;backdrop-filter:blur(8px) !important;-webkit-backdrop-filter:blur(8px) !important;border:1px solid rgba(255,255,255,.32) !important}
-.chip.on{background:#d9b98a !important;color:#1a2c22 !important;border-color:#d9b98a !important;text-shadow:none !important}
+.field input::placeholder,.field textarea::placeholder{color:rgba(60,75,65,.55) !important}
+.field input:focus,.field select:focus,.field textarea:focus{background:rgba(255,255,255,.92) !important;box-shadow:0 0 0 3px rgba(169,87,53,.16) !important}
+/* 5. 标签 chip：雾白底深字，选中态深墨底白字 */
+.chip{background:rgba(255,255,255,.66) !important;color:#24352c !important;backdrop-filter:blur(8px) !important;-webkit-backdrop-filter:blur(8px) !important;border:1px solid rgba(120,110,92,.3) !important;text-shadow:none !important}
+.chip.on{background:var(--jade) !important;color:#fff !important;border-color:var(--jade) !important;text-shadow:none !important}
 /* 6. 页头大字：浅色字 + 深色描边阴影，从背景照片里跳出来 */
 .wrap > .kicker + h1,
 .wrap > .kicker + .map-head h1{
@@ -747,3 +747,14 @@ body[data-weather="fog"]::before{filter:brightness(1.03) contrast(.97) saturate(
   text-shadow:0 1px 2px rgba(0,0,0,.8),0 0 14px rgba(0,0,0,.6) !important;
 }
 .lead{font-size:13.5px !important;line-height:1.7 !important;color:#fff8ee !important;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 16px rgba(0,0,0,.6) !important}
+
+/* 雾白层例外：彩色实心按钮上的文字改白，避免深字压在红/墨底上看不清 */
+.card .btn:not(.ghost),.post .btn:not(.ghost),.modal .btn:not(.ghost),
+.qa-box .btn:not(.ghost),.route-summary .btn:not(.ghost),
+.wrap .btn:not(.ghost){
+  color:#fff !important;
+  text-shadow:0 1px 2px rgba(0,0,0,.35) !important;
+}
+/* 顶栏导航/工具文字加深，雾白底上更清晰 */
+.top .nav button,.top .helpBtn,.top .tool,.top .seal{color:#24352c !important;font-weight:600;text-shadow:0 1px 0 rgba(255,255,255,.75) !important}
+.top .nav button.on{color:#a95735 !important}
