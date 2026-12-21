@@ -11028,10 +11028,6 @@ function readImage(input, cb, maxW) {
 function vPersonal() {
   const photos = S.photos || [];
   return `<div class="wrap personal">
-    <p class="kicker">—— PERSONAL</p>
-    <h1>我的主页</h1>
-    <p class="lead">管理头像、旅行足迹照片与景点讲解音频，电脑和手机共享同一份数据。</p>
-
     <div class="card p-head">
       <span class="p-ava">${S.avatar ? `<img alt="头像" src="${S.avatar}">` : '头'}</span>
       <div class="p-who">
