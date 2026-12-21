@@ -10664,6 +10664,10 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const site = () => SITES[S.site];
 const poi = id => site().pois.find(p => p.id === id);
 const route = id => site().routes.find(r => r.id === id);
+/* 近似坐标街区：数据里 approx:true 表示经纬度为城市/县域级估算，非精确门牌位置 */
+const isApprox = s => !!(s && s.approx);
+const approxBadge = (s, cls) => isApprox(s)
+  ? `<span class="approx-badge ${cls || ''}" title="坐标为城市/县域级估算，地图落点仅作示意，请勿用于精确导航">≈ 位置示意</span>` : '';
 const CATS = ['全部', '建筑', '市井', '名人', '食味', '历史', '观景', '古镇', '古村', '古城', '水乡', '古堡'];
 const SEASONS = [['spring', '春'], ['summer', '夏'], ['autumn', '秋'], ['winter', '冬']];
 const WEATHERS = [['sunny', '晴'], ['rain', '雨'], ['snow', '雪'], ['fog', '雾']];
@@ -11086,7 +11090,7 @@ function vMap() {
     <p class="kicker">MAP · 街区导览</p>
     <div class="map-head">
       <div>
-        <h1 style="margin:0">${esc(st.name)}</h1>
+        <h1 style="margin:0">${esc(st.name)} ${approxBadge(st)}</h1>
         <small class="map-area">${esc(st.province)} · ${esc(st.city)} · ${esc(st.area)}</small>
       </div>
       <span class="map-actions">
@@ -11213,8 +11217,8 @@ function vMap3D() {
   const st = site();
   return `<div class="wrap">
     <p class="kicker">MAP 3D · 街区漫游</p>
-    <h1>${esc(st.name)}</h1>
-    <p class="lead">基于高德地图的真实 3D 街区：真实街道、建筑楼块与卫星影像，讲解点落在街区对应位置。拖动旋转、滚轮缩放、方向按钮旋转视角；可切换标准 / 卫星 / 路网，点击讲解点标记可进入。</p>
+    <h1>${esc(st.name)} ${approxBadge(st)}</h1>
+    <p class="lead">${isApprox(st) ? '该街区坐标为城市/县域级估算，地图落点为示意位置；' : ''}基于高德地图的真实 3D 场景：真实街道、建筑楼块与卫星影像，讲解点落在街区对应位置。拖动旋转、滚轮缩放、方向按钮旋转视角；可切换标准 / 卫星 / 路网，点击讲解点标记可进入。</p>
     <div class="card" style="padding:10px">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
         <button class="btn sm" data-act="map2d">← 返回 2D 平面图</button>
@@ -11767,7 +11771,7 @@ function vPoi() {
     ${crumb(p.cat, 'map')}
     <div class="poi-hero" style="background:linear-gradient(135deg,${p.color},${shade(p.color)})">
       <div class="ph-in">
-        <span class="pill" style="border:1px solid rgba(255,255,255,.5);color:#fff">${esc(p.cat)}</span>
+        <span class="pill" style="border:1px solid rgba(255,255,255,.5);color:#fff">${esc(p.cat)}</span> ${approxBadge(st, 'on-hero')}
         <h1 style="color:#fff;margin:8px 0 4px;text-shadow:0 2px 18px rgba(0,0,0,.35)">${esc(p.name)}</h1>
         <p style="color:rgba(255,255,255,.86);margin:0;font-size:13px;max-width:32ch">${esc(p.hook)}</p>
       </div>
@@ -12869,7 +12873,7 @@ function initSiteSearch() {
         const loc = [a.prov, a.shi, a.qu, a.xiang].filter(Boolean).join(' · ');
         const meta = (s.pois ? s.pois.length : 0) + ' 讲解 · ' + (s.routes ? s.routes.length : 0) + ' 路线';
         return '<div class="it" id="siteOpt' + idx + '" role="option" aria-selected="false" data-i="' + i + '">' +
-          '<b>' + esc(s.name) + '</b><span class="meta">' + esc(meta) + '</span>' +
+          '<b>' + esc(s.name) + '</b>' + (isApprox(s) ? '<span class="approx-dot" title="坐标为城市/县域级估算">≈</span>' : '') + '<span class="meta">' + esc(meta) + '</span>' +
           '<span class="loc">' + esc(loc) + '</span></div>';
       }).join('');
     }
