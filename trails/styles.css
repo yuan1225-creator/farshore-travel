@@ -813,3 +813,70 @@ body[data-weather="fog"]::before{filter:brightness(1.03) contrast(.97) saturate(
 .top .nav button.on,.top .nav button.on *{color:#a95735 !important}
 .tabbar .tab,.tabbar .tab *{color:#5f6b63 !important}
 .tabbar .tab.on,.tabbar .tab.on *{color:#a95735 !important}
+
+/* ================= 修复层 mist8：现场工具 / 迷你播放条 / 集章手账 ================= */
+/* A. 地图页现场工具（自动讲解 / 离线本街区 / 集章手账） */
+.live-tools{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 2px}
+.tool-pill{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:999px;border:1px solid rgba(27,46,39,.22);background:rgba(243,237,225,.92) !important;color:#1b2e27 !important;font-size:12.5px;font-weight:600;line-height:1.2;cursor:pointer;box-shadow:0 6px 16px -12px rgba(0,0,0,.5);text-shadow:none !important;transition:background .15s,color .15s,border-color .15s}
+.tool-pill:hover{border-color:#a95735}
+.tool-pill.on{background:#a95735 !important;border-color:#a95735 !important;color:#fff !important}
+.tool-pill:disabled{opacity:.65;cursor:progress}
+.auto-strip{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 2px;padding:8px 12px;border-radius:10px;background:#fffdf8;border:1px solid #d8cfbc;color:#1b2e27;font-size:12.5px;line-height:1.45}
+.auto-strip[hidden]{display:none !important}
+.auto-strip b{color:#a95735;white-space:nowrap}
+.auto-strip span{color:#3c4a43;flex:1 1 160px}
+.auto-strip .mini-link{flex:none;padding:4px 10px;border-radius:999px;border:1px solid #a95735;background:#fff;color:#a95735;font-size:12px;font-weight:700;cursor:pointer}
+.net-note{margin:8px 0 2px;padding:8px 12px;border-radius:10px;background:#fff3e0;border:1px solid #e7c08f;color:#7a4a12;font-size:12.5px;line-height:1.45}
+.net-note[hidden]{display:none !important}
+
+/* B. 全站迷你播放条（底部固定，移动端在 tabbar 上方） */
+.mini-aud{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:900;width:min(520px,calc(100% - 24px));display:flex;align-items:center;gap:10px;padding:9px 12px 12px;border-radius:14px;background:#132e25 !important;color:#f7f1e6 !important;box-shadow:0 14px 34px -14px rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.12);text-shadow:none !important}
+.mini-aud[hidden]{display:none !important}
+.mini-aud button{background:none;border:0;cursor:pointer;padding:0;font:inherit;text-shadow:none !important}
+.mini-aud .ma-btn{flex:none;width:36px;height:36px;border-radius:50%;background:#a95735 !important;color:#fff !important;font-size:13px;display:flex;align-items:center;justify-content:center}
+.mini-aud .ma-txt{flex:1 1 auto;min-width:0;text-align:left;display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+.mini-aud .ma-txt b{font-size:12.5px;font-weight:700;color:#f7f1e6 !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-family:inherit;letter-spacing:0;text-transform:none;line-height:1.25}
+.mini-aud .ma-txt small{font-size:11px;color:rgba(247,241,230,.78) !important;font-variant-numeric:tabular-nums}
+.mini-aud .ma-bar{position:absolute;left:12px;right:12px;bottom:5px;height:2px;border-radius:2px;background:rgba(255,255,255,.16);overflow:hidden}
+.mini-aud .ma-bar i{display:block;height:100%;width:0;background:#e8a27e;border-radius:2px}
+.mini-aud .ma-x{flex:none;width:28px;height:28px;border-radius:50%;color:rgba(247,241,230,.82) !important;font-size:13px}
+body.has-mini .wrap{padding-bottom:72px}
+@media(max-width:767px){.mini-aud{bottom:calc(72px + env(safe-area-inset-bottom,0px))}}
+
+/* C. 集章手账（我的入口 + 集章页 + 印章 + 城市徽章 + 分享弹层） */
+.card.stamps-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 8px}
+.stamps-entry .t{display:flex;flex-direction:column;gap:3px;min-width:0}
+.stamps-entry .t small{font-size:11.5px;line-height:1.5}
+.stamps-entry .btn{flex:none}
+.card.stamp-now{display:flex;align-items:center;gap:16px;padding:16px !important;margin:10px 0 12px}
+.stamp-now.done{background:linear-gradient(135deg,#fffdf8,#f6ecdc) !important}
+.sn-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.sn-info b{font-size:19px;font-family:var(--serif);color:#1b2e27 !important}
+.sn-info small{font-size:12px;color:#5b6a60 !important}
+.seal-stamp{position:relative;width:92px;height:92px;flex:none;display:flex;align-items:center;justify-content:center;transform:rotate(-4deg);opacity:.95}
+.seal-stamp .ss-ring{width:100%;height:100%;border-radius:50%;border:2.5px solid #a95735;box-shadow:inset 0 0 0 3px #fffdf8,inset 0 0 0 4px rgba(169,87,53,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:8px;text-align:center;background:rgba(255,253,248,.7)}
+.seal-stamp .ss-top{font-size:8px;letter-spacing:.4px;font-weight:700;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#a95735 !important}
+.seal-stamp b{font-family:var(--serif);font-size:14px;line-height:1.15;max-width:100%;word-break:break-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#a95735 !important}
+.seal-stamp .ss-date{font-size:8px;font-variant-numeric:tabular-nums;opacity:.9;color:#a95735 !important}
+.seal-stamp.big{width:118px;height:118px;transform:rotate(-5deg)}
+.seal-stamp.big .ss-ring{border-width:3px;box-shadow:inset 0 0 0 4px #fffdf8,inset 0 0 0 5px rgba(169,87,53,.72)}
+.seal-stamp.big .ss-top{font-size:10px}
+.seal-stamp.big b{font-size:18px}
+.seal-stamp.big .ss-date{font-size:10px}
+.seal-stamp.ghost{opacity:.55;transform:rotate(-3deg)}
+.seal-stamp.ghost .ss-ring{border-style:dashed;border-color:#9aa69d;box-shadow:none;background:rgba(255,253,248,.45)}
+.seal-stamp.ghost .ss-ring .ss-top,.seal-stamp.ghost .ss-ring b,.seal-stamp.ghost .ss-ring .ss-date{color:#6b7a70 !important}
+.badge-wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
+.city-badge{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:12px;background:#f6f1e6;border:1px solid #e2d8c5;min-width:0}
+.city-badge .cb-medal{flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#ece5d6;color:#8a968d !important;font-size:16px}
+.city-badge div{min-width:0;display:flex;flex-direction:column;gap:1px}
+.city-badge b{font-size:13px;color:#1b2e27 !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.city-badge small{font-size:11px;color:#5b6a60 !important}
+.city-badge.done{background:#fff5ea;border-color:#e2b99c}
+.city-badge.done .cb-medal{background:#a95735;color:#fff !important}
+.city-badge.done b{color:#8c4526 !important}
+.stamp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;justify-items:center;margin-top:8px}
+@media(max-width:420px){.stamp-grid{grid-template-columns:repeat(2,1fr)}}
+.stamp-sheet{max-width:420px}
+.stamp-poster{display:block;width:100%;max-height:62vh;object-fit:contain;border-radius:10px;border:1px solid #d8cfbc;background:#f3ede1}
+.stamp-sheet a.btn{text-decoration:none !important;display:inline-flex;align-items:center;justify-content:center}

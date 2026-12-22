@@ -10650,16 +10650,20 @@ function genericPois(s) {
 }
 /* ---------- 状态 ---------- */
 const LS = {
-  flows: 'xm3.flows', favs: 'xm3.favs', logged: 'xm3.logged', site: 'xm3.site', nick: 'xm3.nick', splash: 'xm3.splash', splashVer: 'xm3.splashVer', season: 'xm3.season', weather: 'xm3.weather', photos: 'xm3.photos', avatar: 'xm3.avatar'
+  flows: 'xm3.flows', favs: 'xm3.favs', logged: 'xm3.logged', site: 'xm3.site', nick: 'xm3.nick', splash: 'xm3.splash', splashVer: 'xm3.splashVer', season: 'xm3.season', weather: 'xm3.weather', photos: 'xm3.photos', avatar: 'xm3.avatar',
+  stamps: 'xm3.stamps', autoGuide: 'xm3.autoGuide', offline: 'xm3.offline'
 };
 const S = {
   site: 0, view: 'map', mapMode: '3d', poiId: null, routeId: null, sharePoi: null, season: '', weather: '',
   search: '', cat: '全部', flowFilter: '全部', poiSort: 'default',
   favs: [], flows: [], logged: false, nick: '游客',
+  stamps: [], autoGuide: false, offline: {},
+  autoState: { watchId: null, lastNear: null, seen: {} },
   photos: [], avatar: '', photoDraft: '',
   qaMsgs: [{ role: 'bot', text: '你好，我是巷陌导览。可以问我：宽窄巷子为什么叫宽窄？磁器口怎么玩？三坊七巷的马鞍墙是什么？', src: null }],
   recog: null,
-  audio: { on: false, cur: 0, rate: 1, timer: null, poiId: null }
+  /* 音频：base + startedAt 按真实时间推算进度，切后台/锁屏不会被定时器节流拖慢 */
+  audio: { on: false, base: 0, startedAt: 0, rate: 1, timer: null, poiId: null, slug: null, name: '', hook: '', dur: 0, siteName: '' }
 };
 
 /* ---------- 工具 ---------- */
@@ -10700,6 +10704,9 @@ function save() {
     localStorage.setItem(LS.logged, S.logged ? '1' : '0');
     localStorage.setItem(LS.nick, S.nick);
     localStorage.setItem(LS.site, String(S.site));
+    localStorage.setItem(LS.stamps, JSON.stringify(S.stamps || []));
+    if (S.autoGuide) localStorage.setItem(LS.autoGuide, '1'); else localStorage.removeItem(LS.autoGuide);
+    localStorage.setItem(LS.offline, JSON.stringify(S.offline || {}));
   } catch (e) {}
 }
 function load() {
@@ -10720,6 +10727,10 @@ function load() {
     }
     S.season = localStorage.getItem(LS.season) || seasonOfMonth();
     S.weather = localStorage.getItem(LS.weather) || 'sunny';
+    S.stamps = JSON.parse(localStorage.getItem(LS.stamps) || '[]');
+    if (!Array.isArray(S.stamps)) S.stamps = [];
+    S.autoGuide = localStorage.getItem(LS.autoGuide) === '1';
+    S.offline = JSON.parse(localStorage.getItem(LS.offline) || '{}') || {};
   } catch (e) {
     S.season = S.season || seasonOfMonth();
     S.weather = S.weather || 'sunny';
@@ -10747,54 +10758,389 @@ function fmtWhen(t) {
   return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hm;
 }
 
-/* ---------- 音频（演示播放器） ---------- */
+/* ---------- 音频（按真实时间计时的演示播放器 + 锁屏媒体控制 + 迷你播放条） ---------- */
+function audioCur() {
+  const a = S.audio; if (!a || !a.poiId) return 0;
+  const dur = a.dur || 0;
+  if (!a.on) return Math.min(dur, a.base || 0);
+  const t = (a.base || 0) + (Date.now() - (a.startedAt || Date.now())) / 1000 * (a.rate || 1);
+  return Math.min(dur, Math.max(0, t));
+}
+let _mediaArt = null;
+function mediaArt() {
+  if (_mediaArt != null) return _mediaArt;
+  try {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+    const x = c.getContext('2d');
+    x.fillStyle = '#a95735'; x.fillRect(0, 0, 512, 512);
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = 'bold 320px "Noto Serif SC",serif'; x.fillText('巷', 256, 276);
+    _mediaArt = c.toDataURL('image/png');
+  } catch (e) { _mediaArt = ''; }
+  return _mediaArt;
+}
+function mediaSetup() {
+  if (!('mediaSession' in navigator)) return;
+  const a = S.audio;
+  try {
+    const art = mediaArt();
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: a.name || '街区讲解',
+      artist: '巷陌 · ' + (a.siteName || '全国人文街区'),
+      album: a.hook || '走到哪讲到哪',
+      artwork: art ? [{ src: art, sizes: '512x512', type: 'image/png' }] : []
+    });
+    const hs = {
+      play: () => resumeAudio(),
+      pause: () => audioPause(),
+      stop: () => audioStop(),
+      seekbackward: () => audioSeek(-15),
+      seekforward: () => audioSeek(15),
+      seekto: (d) => { if (d && typeof d.seekTime === 'number') audioSeekTo(d.seekTime); }
+    };
+    Object.keys(hs).forEach(k => { try { navigator.mediaSession.setActionHandler(k, hs[k]); } catch (e) {} });
+  } catch (e) {}
+}
+function mediaState(on) { try { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = on ? 'playing' : 'paused'; } catch (e) {} }
+function mediaPos() {
+  const a = S.audio;
+  if (!a || !('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
+  try { if (a.dur) navigator.mediaSession.setPositionState({ duration: a.dur, position: Math.max(0, Math.min(a.dur, audioCur())), playbackRate: a.rate || 1 }); } catch (e) {}
+}
+function ensureMiniPlayer() {
+  let el = $('#miniAud');
+  if (el) return el;
+  el = document.createElement('div');
+  el.id = 'miniAud'; el.className = 'mini-aud'; el.hidden = true;
+  el.innerHTML = `<button class="ma-btn" id="miniBtn" data-act="audplay" aria-label="播放或暂停">▶</button>
+    <button class="ma-txt" data-act="miniOpen"><b id="miniName"></b><small id="miniCur">0:00 / 0:00</small></button>
+    <div class="ma-bar"><i id="miniFill"></i></div>
+    <button class="ma-x" data-act="audstop" aria-label="停止播放">✕</button>`;
+  document.body.appendChild(el);
+  return el;
+}
+function syncMiniPlayer() {
+  const a = S.audio;
+  const el = ensureMiniPlayer();
+  const show = !!(a && a.poiId) && (a.on || audioCur() > 0.5) && !(S.view === 'poi' && a.slug === site().slug && a.poiId === S.poiId);
+  el.hidden = !show;
+  document.body.classList.toggle('has-mini', show);
+  if (!show) return;
+  const nm = $('#miniName'), mb = $('#miniBtn');
+  if (nm) nm.textContent = a.name || '街区讲解';
+  if (mb) { mb.textContent = a.on ? '❚❚' : '▶'; mb.dataset.id = a.poiId; mb.setAttribute('aria-label', a.on ? '暂停' : '播放'); }
+  audioPaint();
+}
+function audioPaint() {
+  const a = S.audio; const cur = audioCur(), dur = a.dur || 0;
+  const pct = (dur ? Math.min(100, cur / dur * 100) : 0).toFixed(1) + '%';
+  const fill = $('#audFill'), ct = $('#audCur');
+  if (fill) fill.style.width = pct;
+  if (ct) ct.textContent = mmss(cur);
+  const mf = $('#miniFill'), mc = $('#miniCur');
+  if (mf) mf.style.width = pct;
+  if (mc) mc.textContent = mmss(cur) + ' / ' + mmss(dur);
+}
+function audioTick() {
+  const a = S.audio; if (!a.on) return;
+  const cur = audioCur(), dur = a.dur || 0;
+  if (cur >= dur) {
+    a.base = dur; a.on = false; clearInterval(a.timer); a.timer = null;
+    record('景点', '听完「' + a.name + '」讲解', '音频完播（演示）', { type: 'poi', id: a.poiId, slug: a.slug });
+    const st = SITES.find(x => x.slug === a.slug);
+    const got = st ? awardStamp(st, '听完讲解') : false;
+    if (got) record('出行', '集章 · ' + st.name, '听完讲解', null);
+    audioPaint(); syncAudioBtn(); syncMiniPlayer(); mediaState(false);
+    toast('听完「' + a.name + '」讲解' + (got ? ' · 集章 +1 🎖' : ''));
+    return;
+  }
+  audioPaint(); mediaPos();
+}
+function resumeAudio() {
+  const a = S.audio; if (!a.poiId || a.on) return;
+  if (audioCur() >= (a.dur || 0)) a.base = 0;
+  a.on = true; a.startedAt = Date.now();
+  clearInterval(a.timer); a.timer = setInterval(audioTick, 500);
+  mediaSetup(); mediaState(true); mediaPos();
+  syncAudioBtn(); syncMiniPlayer();
+}
 function audioPlay(id) {
   const p = poi(id);
-  if (!p) return;
-  if (S.audio.on && S.audio.poiId === id) { audioPause(); return; }
-  if (S.audio.poiId !== id) { S.audio.cur = 0; S.audio.poiId = id; }
-  S.audio.on = true;
-  clearInterval(S.audio.timer);
-  S.audio.timer = setInterval(() => {
-    S.audio.cur += S.audio.rate;
-    if (S.audio.cur >= p.dur) {
-      S.audio.cur = p.dur; audioPause();
-      record('景点', '听完「' + p.name + '」讲解', '音频完播（演示）', { type: 'poi', id: p.id });
-    }
-    const fill = $('#audFill'), ct = $('#audCur');
-    if (fill) fill.style.width = (S.audio.cur / p.dur * 100).toFixed(1) + '%';
-    if (ct) ct.textContent = mmss(S.audio.cur);
-  }, 1000);
-  syncAudioBtn();
+  if (!p) { toast('没找到这段讲解'); return; }
+  const st = site();
+  const a = S.audio;
+  if (a.on && a.poiId === id && a.slug === st.slug) { audioPause(); return; }
+  if (a.poiId === id && a.slug === st.slug && audioCur() < (a.dur || 0)) { resumeAudio(); return; }
+  a.base = 0; a.poiId = id; a.slug = st.slug; a.name = p.name; a.hook = p.hook; a.dur = p.dur; a.siteName = st.name;
+  a.startedAt = Date.now(); a.on = true;
+  clearInterval(a.timer);
+  a.timer = setInterval(audioTick, 500);
+  mediaSetup(); mediaState(true); mediaPos();
+  syncAudioBtn(); syncMiniPlayer(); audioPaint();
   record('景点', '播放「' + p.name + '」讲解', '时长 ' + mmss(p.dur) + ' · ' + p.cat, { type: 'poi', id: p.id });
 }
 function audioPause() {
-  S.audio.on = false;
-  clearInterval(S.audio.timer); S.audio.timer = null;
-  syncAudioBtn();
+  const a = S.audio;
+  if (a.on) a.base = audioCur();
+  a.on = false;
+  clearInterval(a.timer); a.timer = null;
+  audioPaint(); syncAudioBtn(); syncMiniPlayer(); mediaState(false);
+}
+function audioStop() {
+  const a = S.audio;
+  a.on = false; clearInterval(a.timer); a.timer = null;
+  a.base = 0; a.poiId = null; a.slug = null; a.name = ''; a.hook = ''; a.dur = 0;
+  audioPaint(); syncAudioBtn(); syncMiniPlayer(); mediaState(false);
+  try { if ('mediaSession' in navigator) navigator.mediaSession.metadata = null; } catch (e) {}
 }
 function audioSeek(delta) {
-  const p = poi(S.audio.poiId || S.poiId);
-  if (!p) return;
-  S.audio.cur = Math.max(0, Math.min(p.dur, S.audio.cur + delta));
-  const fill = $('#audFill'), ct = $('#audCur');
-  if (fill) fill.style.width = (S.audio.cur / p.dur * 100).toFixed(1) + '%';
-  if (ct) ct.textContent = mmss(S.audio.cur);
+  const a = S.audio; if (!a.poiId) return;
+  audioSeekTo(audioCur() + delta);
+}
+function audioSeekTo(t) {
+  const a = S.audio; if (!a.poiId) return;
+  a.base = Math.max(0, Math.min(a.dur || 0, t));
+  if (a.on) a.startedAt = Date.now();
+  audioPaint(); mediaPos();
 }
 function audioRate() {
   const seq = [1, 1.25, 1.5, 2, 0.8];
-  const i = seq.indexOf(S.audio.rate);
-  S.audio.rate = seq[(i + 1) % seq.length];
-  const b = $('#audRate'); if (b) b.textContent = S.audio.rate + 'x';
-  syncAudioBtn();
+  const a = S.audio;
+  if (a.on) { a.base = audioCur(); a.startedAt = Date.now(); }
+  const i = seq.indexOf(a.rate);
+  a.rate = seq[(i + 1) % seq.length];
+  const b = $('#audRate'); if (b) b.textContent = a.rate + 'x';
+  audioPaint(); mediaPos(); syncAudioBtn();
 }
 function syncAudioBtn() {
   const b = $('#audBtn');
   if (b) b.innerHTML = S.audio.on
     ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg> 暂停'
     : '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg> 播放';
+  const sub = $('#subtitle');
+  if (sub && S.view === 'poi' && S.audio.poiId && S.audio.slug === site().slug && S.audio.poiId === S.poiId) {
+    sub.textContent = S.audio.on ? '正在播放：' + (S.audio.hook || '') : '已暂停。';
+  }
 }
 const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+/* ---------- 定位自动讲解：走进讲解点约 45 米内自动开始播放 ---------- */
+const AUTO_PLAY_M = 45, AUTO_NEAR_M = 120;
+function sitePoiLatLng(st, p) {
+  if (!st || !st.coords || !st.coords[0] || !st.coords[1] || !p || !p.px) return null;
+  return [st.coords[1] - (p.px[1] - 120) / 240 * 0.0050, st.coords[0] + (p.px[0] - 200) / 400 * 0.0072];
+}
+function setAutoStrip(html) {
+  const el = $('#autoNear'); if (!el) return;
+  if (html == null) { el.hidden = true; return; }
+  el.hidden = false; el.innerHTML = html;
+}
+function autoRenderNear(st, p, m) {
+  if (!S.autoGuide) return;
+  const dist = m > 1000 ? (m / 1000).toFixed(1) + ' 公里' : Math.round(m) + ' 米';
+  if (m <= AUTO_PLAY_M) {
+    setAutoStrip('<b>🛰 正在讲解</b><span>' + esc(p.name) + ' · 距你约 ' + Math.round(m) + ' 米</span>');
+  } else if (m <= AUTO_NEAR_M) {
+    setAutoStrip('<b>🛰 附近讲解点</b><span>' + esc(p.name) + ' · 约 ' + dist + '，走近会自动开始播放</span><button class="mini-link" data-act="poi" data-id="' + p.id + '">先听 ›</button>');
+  } else {
+    setAutoStrip('<b>🛰 自动讲解已开启</b><span>最近：' + esc(p.name) + ' 约 ' + dist + '</span><button class="mini-link" data-act="autoGuide">关闭</button>');
+  }
+}
+function autoOnPos(pos) {
+  if (!S.autoGuide || !pos || !pos.coords) return;
+  const st = site();
+  const la = pos.coords.latitude, lo = pos.coords.longitude;
+  let best = null;
+  (st.pois || []).forEach(p => {
+    const ll = sitePoiLatLng(st, p); if (!ll) return;
+    const m = haversine(la, lo, ll[0], ll[1]) * 1000;
+    if (!best || m < best.m) best = { p: p, m: m };
+  });
+  if (!best) { setAutoStrip('<b>🛰 自动讲解</b><span>当前街区坐标为估算值，暂无可用定位点</span><button class="mini-link" data-act="autoGuide">关闭</button>'); return; }
+  S.autoState.lastNear = { slug: st.slug, id: best.p.id, m: best.m };
+  const a = S.audio, key = st.slug + ':' + best.p.id, now = Date.now();
+  if (best.m <= AUTO_PLAY_M && !(a.on && a.poiId === best.p.id && a.slug === st.slug)) {
+    const last = S.autoState.seen[key] || 0;
+    if (now - last > 5 * 60 * 1000) {
+      S.autoState.seen[key] = now;
+      audioPlay(best.p.id);
+      record('出行', '自动讲解：走到「' + best.p.name + '」附近', '距约 ' + Math.round(best.m) + ' 米', { type: 'poi', id: best.p.id });
+      toast('已走到「' + best.p.name + '」附近，自动开始讲解');
+    }
+  }
+  autoRenderNear(st, best.p, best.m);
+}
+function autoOnErr(err) {
+  if (!S.autoGuide) return;
+  if (err && err.code === 1) {
+    autoGuideStop(); save(); render();
+    toast('定位权限被拒绝，自动讲解已关闭');
+    return;
+  }
+  const msg = err && err.code === 3 ? '定位超时，自动讲解会继续重试' : '暂时定位不到，可到开阔处重试';
+  setAutoStrip('<b>🛰 自动讲解</b><span>' + msg + '</span><button class="mini-link" data-act="autoGuide">关闭</button>');
+}
+function startAutoWatch() {
+  if (!S.autoGuide || !navigator.geolocation) return;
+  if (S.autoState.watchId != null) { try { navigator.geolocation.clearWatch(S.autoState.watchId); } catch (e) {} }
+  S.autoState.watchId = navigator.geolocation.watchPosition(autoOnPos, autoOnErr, { enableHighAccuracy: true, timeout: 15000, maximumAge: 4000 });
+  if (S.view === 'map' && !S.autoState.lastNear) setAutoStrip('正在定位… 走进讲解点约 45 米内会自动开始讲解');
+}
+function autoGuideStop() {
+  S.autoGuide = false;
+  try { localStorage.removeItem(LS.autoGuide); } catch (e) {}
+  if (S.autoState.watchId != null && navigator.geolocation) { try { navigator.geolocation.clearWatch(S.autoState.watchId); } catch (e) {} }
+  S.autoState.watchId = null; S.autoState.lastNear = null;
+}
+function autoGuideToggle() {
+  if (S.autoGuide) { autoGuideStop(); render(); toast('自动讲解已关闭'); return; }
+  if (!navigator.geolocation || !window.isSecureContext) { toast('当前环境不支持定位，无法开启自动讲解'); return; }
+  S.autoGuide = true; S.autoState.seen = {}; S.autoState.lastNear = null;
+  try { localStorage.setItem(LS.autoGuide, '1'); } catch (e) {}
+  render();
+  startAutoWatch();
+  toast('自动讲解已开启：走进讲解点约 45 米内自动播放');
+}
+function refreshAutoUi() {
+  syncMiniPlayer();
+  if (S.autoGuide && S.view === 'map') {
+    const ln = S.autoState.lastNear;
+    if (ln && ln.slug === site().slug) {
+      const p = poi(ln.id);
+      if (p) autoRenderNear(site(), p, ln.m);
+    } else {
+      setAutoStrip('正在定位… 走进讲解点约 45 米内会自动开始讲解');
+    }
+  }
+}
+
+/* ---------- 电子集章手账：每逛一个街区盖一枚章，集满解锁城市徽章 ---------- */
+function cityKeyOf(s) {
+  return String((s && s.city) || '其他').split('·')[0].replace(/市$/, '').trim() || '其他';
+}
+function awardStamp(st, reason) {
+  if (!st || !st.slug) return false;
+  S.stamps = Array.isArray(S.stamps) ? S.stamps : [];
+  if (S.stamps.some(x => x.slug === st.slug)) return false;
+  S.stamps.unshift({ slug: st.slug, name: st.name, city: cityKeyOf(st), province: st.province || '', t: Date.now(), reason: reason || '' });
+  try { localStorage.setItem(LS.stamps, JSON.stringify(S.stamps)); } catch (e) {}
+  updateSide();
+  return true;
+}
+function stampAward(st, reason) {
+  if (!awardStamp(st, reason)) return false;
+  record('出行', '集章 · ' + st.name, reason || '', null);
+  return true;
+}
+function cityBadges() {
+  const all = {};
+  SITES.forEach(s => {
+    const c = cityKeyOf(s);
+    if (!all[c]) all[c] = { city: c, total: 0, got: 0 };
+    all[c].total++;
+  });
+  (S.stamps || []).forEach(x => {
+    const c = x.city || '其他';
+    if (!all[c]) all[c] = { city: c, total: 1, got: 0 };
+    all[c].got++;
+  });
+  return Object.keys(all).map(c => {
+    const b = all[c];
+    b.need = Math.min(3, b.total);
+    b.done = b.got >= b.need;
+    return b;
+  });
+}
+function sealHTML(x, big) {
+  const d = new Date(x.t);
+  const ds = d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0');
+  return `<div class="seal-stamp${big ? ' big' : ''}"><div class="ss-ring"><span class="ss-top">巷陌 · ${esc(x.city || '')}</span><b>${esc(x.name)}</b><span class="ss-date">${ds}</span></div></div>`;
+}
+function vStamps() {
+  const st = site();
+  const mine = S.stamps || [];
+  const cur = mine.find(x => x.slug === st.slug);
+  const badges = cityBadges();
+  const got = badges.filter(b => b.done);
+  const curCity = cityKeyOf(st);
+  const shownBadges = badges.filter(b => b.got > 0 || b.city === curCity)
+    .sort((a, b) => (Number(b.done) - Number(a.done)) || (b.got - a.got) || a.city.localeCompare(b.city, 'zh-Hans-CN'));
+  const citiesVisited = new Set(mine.map(x => x.city)).size;
+  return `<div class="wrap stamps-page">
+    <p class="kicker">STAMPS · 集章手账</p>
+    <h1>走过一座城，盖一枚章</h1>
+    <p class="lead">每到一个街区盖一枚章。听完整段讲解、走完一条路线，或点「到达了，记一笔」都会自动盖章；同一座城市集满 3 枚（该城市收录不足 3 个街区时集满全部）即可点亮城市徽章。</p>
+
+    <div class="card stamp-now ${cur ? 'done' : 'ghost'}">
+      ${cur ? sealHTML(cur, true) : `<div class="seal-stamp big ghost"><div class="ss-ring"><span class="ss-top">巷陌 · ${esc(curCity)}</span><b>${esc(st.name)}</b><span class="ss-date">待盖章</span></div></div>`}
+      <div class="sn-info">
+        <p class="label" style="margin:0">${cur ? '已盖章 · ' + esc(cur.city) : '当前街区 · 待盖章'}</p>
+        <b>${esc(st.name)}</b>
+        <small>${cur ? new Date(cur.t).toLocaleDateString('zh-CN') + ' 盖下这枚章' : '在这里听一段讲解，或直接盖下这枚章'}</small>
+      </div>
+    </div>
+    ${cur
+      ? `<button class="btn wide" data-act="stampCard" style="margin:2px 0 10px">🖼 生成集章分享长图</button>`
+      : `<button class="btn wide" data-act="stampNow" style="margin:2px 0 10px">🎖 我已到过「${esc(st.name)}」，盖下这枚章</button>`}
+
+    <div class="stat4">
+      <div class="k"><b>${mine.length}</b><span>已集印章</span></div>
+      <div class="k"><b>${citiesVisited}</b><span>走过城市</span></div>
+      <div class="k"><b>${got.length}</b><span>城市徽章</span></div>
+      <div class="k"><b>${SITES.length}</b><span>全国街区</span></div>
+    </div>
+
+    <div class="card">
+      <p class="label">城市徽章</p>
+      <div class="badge-wall">
+        ${shownBadges.map(b => `<div class="city-badge ${b.done ? 'done' : ''}"><span class="cb-medal">${b.done ? '★' : '☆'}</span><div><b>${esc(b.city)}</b><small>${b.done ? '已解锁' : '进度'} · ${b.got}/${b.need} 枚</small></div></div>`).join('')}
+      </div>
+      <p class="ts-tip" style="margin:8px 0 0">全国 ${SITES.length} 个街区等你慢慢盖章；印章和徽章只保存在本机。</p>
+    </div>
+
+    <div class="card">
+      <p class="label">我的印章墙 · ${mine.length}</p>
+      ${mine.length ? `<div class="stamp-grid">${mine.map(x => sealHTML(x)).join('')}</div>`
+        : `<div class="empty">还没有印章。到任意街区听一段讲解，或点上面的「盖下这枚章」开始收集。</div>`}
+    </div>
+    <div class="foot"><span>印章、徽章与集章长图都只在本机生成，不上传服务器。</span><nav><button data-act="go" data-view="mine">回到我的</button></nav></div>
+  </div>`;
+}
+
+/* ---------- 离线街区包（Service Worker + CacheStorage） ---------- */
+const OFFLINE_CACHE = 'xm-offline-v1';
+function assetVer() {
+  const s = document.querySelector('script[src*="app.js"]');
+  const m = s && s.src.match(/[?&]v=([^&]+)/);
+  return m ? m[1] : '';
+}
+function offlineInfo(slug) { return (S.offline && S.offline[slug]) || null; }
+async function offlinePack() {
+  const st = site();
+  const slug = st.slug;
+  if (!('caches' in window)) { toast('当前浏览器不支持离线缓存，请换用新版 Chrome / Safari / Edge'); return; }
+  const btn = document.querySelector('[data-act="offlinePack"]');
+  if (btn) { btn.disabled = true; btn.textContent = '正在下载…'; }
+  toast('正在下载「' + st.name + '」离线包…');
+  try {
+    const v = assetVer();
+    const urls = ['./guide.html', './styles.css' + (v ? '?v=' + v : ''), './app.js' + (v ? '?v=' + v : ''),
+      './api.js', './sites-extra.js', './qrcode.min.js', './vendor/three.min.js',
+      './bg-' + bgCategory(st) + '.jpg', './season-' + (S.season || 'spring') + '.jpg', './site-' + slug + '.jpg'];
+    const cache = await caches.open(OFFLINE_CACHE);
+    let ok = 0;
+    await Promise.all(urls.map(u => cache.add(new Request(u, { cache: 'reload' })).then(() => { ok++; }).catch(() => {})));
+    if (!ok) throw new Error('网络不可用，下载失败');
+    S.offline = S.offline || {};
+    S.offline[slug] = { t: Date.now(), name: st.name, pois: (st.pois || []).length, routes: (st.routes || []).length, files: ok };
+    try { localStorage.setItem(LS.offline, JSON.stringify(S.offline)); } catch (e) {}
+    record('系统', '下载离线包：' + st.name, '已缓存 ' + ok + ' 个资源，断网也能看讲解', null);
+    toast('「' + st.name + '」离线包已存好（' + ok + ' 个资源）');
+  } catch (e) {
+    toast('离线包下载失败：' + (e && e.message ? e.message : '请检查网络后重试'));
+  }
+  render();
+}
 
 /* ---------- 路由 ---------- */
 const NAV = [['map', '地图'], ['personal', '主页'], ['routes', '路线'], ['qa', '问答'], ['mine', '我的']];
@@ -10823,7 +11169,7 @@ function parseHash() {
   S.sharePoi = null;
   S.poiId = parts[1] || null;
   S.routeId = parts[1] || null;
-  if (!['map', 'map3d', 'poi', 'routes', 'route', 'mine', 'qa', 'recognize', 'about', 'personal'].includes(S.view)) S.view = 'map';
+  if (!['map', 'map3d', 'poi', 'routes', 'route', 'mine', 'qa', 'recognize', 'about', 'personal', 'stamps'].includes(S.view)) S.view = 'map';
   if (S.view === 'poi' && !poi(S.poiId)) S.view = 'map';
   if (S.view === 'route' && !route(S.routeId)) S.view = 'routes';
 }
@@ -10886,17 +11232,17 @@ function render() {
     }).join('');
   }
   const nav = $('#nav');
-  if (nav) nav.innerHTML = NAV.map(([v, n]) => `<button data-act="go" data-view="${v}" class="${S.view === v || (v === 'routes' && S.view === 'route') || (v === 'map' && (S.view === 'poi' || S.view === 'share' || S.view === 'map3d')) ? 'on' : ''}">${n}</button>`).join('');
+  if (nav) nav.innerHTML = NAV.map(([v, n]) => `<button data-act="go" data-view="${v}" class="${S.view === v || (v === 'routes' && S.view === 'route') || (v === 'map' && (S.view === 'poi' || S.view === 'share' || S.view === 'map3d')) || (v === 'mine' && S.view === 'stamps') ? 'on' : ''}">${n}</button>`).join('');
   document.querySelectorAll('.tab').forEach(t => {
     const v = t.dataset.view;
-    const on = v === S.view || (v === 'routes' && S.view === 'route') || (v === 'map' && (S.view === 'poi' || S.view === 'share' || S.view === 'map3d'));
+    const on = v === S.view || (v === 'routes' && S.view === 'route') || (v === 'map' && (S.view === 'poi' || S.view === 'share' || S.view === 'map3d')) || (v === 'mine' && S.view === 'stamps');
     t.classList.toggle('on', on);
   });
   updateSide();
   const main = $('#main');
   main.innerHTML = ({
     map: vMap, map3d: vMap3D, poi: vPoi, routes: vRoutes, route: vRoute, share: vShare, personal: vPersonal,
-    mine: vMine, qa: vQa, recognize: vRecognize, about: vAbout
+    mine: vMine, qa: vQa, recognize: vRecognize, about: vAbout, stamps: vStamps
   }[S.view] || vMap)();
   try {
     const st = site();
@@ -10904,12 +11250,13 @@ function render() {
     const curR = S.view === 'route' ? route(S.routeId) : null;
     const pageName = curP ? curP.name + ' · ' + st.name
       : curR ? curR.name + ' · ' + st.name
-      : { routes: '主题路线', mine: '我的出行手账', qa: '街区问答', recognize: '拍照识别', about: '关于', personal: '我的主页', share: '分享的讲解' }[S.view]
+      : { routes: '主题路线', mine: '我的出行手账', qa: '街区问答', recognize: '拍照识别', about: '关于', personal: '我的主页', share: '分享的讲解', stamps: '集章手账' }[S.view]
         || st.name + ' · 街区导览';
     document.title = '巷陌 · ' + pageName;
   } catch (e) {}
   fitMaps();
   if (S.view === 'map' && S.mapMode === '3d') { if (initMap3D('qmap3d') === false) { S.mapMode = '2d'; render(); } } else disposeMap3D();
+  try { refreshAutoUi(); } catch (e) {}
 }
 
 function fitMaps() {
@@ -10980,7 +11327,9 @@ function geoLocate() {
     parseHash(); render(); window.scrollTo(0, 0);
     const km = best.km < 10 ? best.km.toFixed(1) : Math.round(best.km);
     record('出行', '定位到 ' + site().name, '约 ' + km + ' 公里', null);
-    toast((best.km < 2 ? '你就在 ' + site().name + '，' : '最近的街区是 ' + site().name + '（约 ' + km + ' 公里），') + '背景与讲解已切换');
+    let stamped = false;
+    if (best.km < 2) { stamped = awardStamp(site(), '定位到达'); if (stamped) record('出行', '集章 · ' + site().name, '定位到达', null); }
+    toast((best.km < 2 ? '你就在 ' + site().name + '，' : '最近的街区是 ' + site().name + '（约 ' + km + ' 公里），') + '背景与讲解已切换' + (stamped ? ' · 集章 +1 🎖' : ''));
   }, err => {
     const msg = err && err.code === 1
       ? '定位权限未开启。可在浏览器设置中允许定位，或直接搜索街区。'
@@ -11107,6 +11456,7 @@ function tripSnapshot(st) {
 function vMap() {
   const st = site();
   const q = S.search.trim();
+  const off = offlineInfo(st.slug);
   let list = st.pois.filter(p => (S.cat === '全部' || p.cat === S.cat) && (!q || (p.name + p.hook + p.cat).includes(q)));
   if (S.poiSort === 'near') list = list.slice().sort((a, b) => (a.dist || 0) - (b.dist || 0));
   const mapPois = st.pois.slice(0, 6);
@@ -11129,6 +11479,13 @@ function vMap() {
       </span>
     </div>
     <p class="lead" style="margin-top:8px">${esc(seasonLead())}</p>
+    <div class="live-tools" aria-label="现场工具">
+      <button type="button" class="tool-pill ${S.autoGuide ? 'on' : ''}" data-act="autoGuide" aria-pressed="${S.autoGuide ? 'true' : 'false'}">🛰 ${S.autoGuide ? '自动讲解 · 开' : '自动讲解'}</button>
+      <button type="button" class="tool-pill ${off ? 'on' : ''}" data-act="offlinePack">${off ? '✓ 离线包已下载' : '⬇ 离线本街区'}</button>
+      <button type="button" class="tool-pill" data-act="go" data-view="stamps">🎖 集章手账 · ${S.stamps.length}</button>
+    </div>
+    <div class="auto-strip" id="autoNear"${S.autoGuide ? '' : ' hidden'}></div>
+    <div class="net-note" id="offlineBanner"${navigator.onLine ? ' hidden' : ''}>📴 当前离线 · 已下载的街区仍可收听，地图会自动使用内置简图</div>
     ${guide}
 
     <section class="card trip-snap" aria-label="行前速览">
@@ -11845,8 +12202,9 @@ function vPoi() {
   const prev = st.pois[(idx - 1 + st.pois.length) % st.pois.length];
   const next = st.pois[(idx + 1) % st.pois.length];
   const fav = S.favs.includes(poiKey(p.id));
-  const playing = S.audio.on && S.audio.poiId === p.id;
-  const cur = (S.audio.poiId === p.id) ? S.audio.cur : 0;
+  const sameAud = S.audio.poiId === p.id && S.audio.slug === st.slug;
+  const playing = S.audio.on && sameAud;
+  const cur = sameAud ? audioCur() : 0;
   return `<div class="wrap">
     ${crumb(p.cat, 'map')}
     <div class="poi-hero" style="background:linear-gradient(135deg,${p.color},${shade(p.color)})">
@@ -11873,10 +12231,10 @@ function vPoi() {
         <button class="btn sm ghost" data-act="audseek" data-d="-15">−15s</button>
         <button class="btn sm ghost" id="audRate" data-act="audrate">${S.audio.rate}x</button>
         <button class="btn sm ghost" data-act="audseek" data-d="15">+15s</button>
-        <span class="muted">保持页面在前台收听</span>
+        <span class="muted">切后台 / 锁屏后按真实时间继续计时</span>
       </div>
-      <p class="subtitle" id="subtitle">${playing ? '正在播放：' + esc(p.hook) : '点「播放」开始听讲解（当前为演示音频，正式音源接入后可播放真实讲解）。'}</p>
-      <div class="audio-note"><span class="demo-badge">演示</span><span>当前进度按页面内计时器模拟；离开页面或刷新后不会继续播放。</span></div>
+      <p class="subtitle" id="subtitle">${playing ? '正在播放：' + esc(p.hook) : '点「播放」开始听讲解（当前为演示音源：暂无声音，进度按真实时间计时；正式音源接入后即为真实讲解）。'}</p>
+      <div class="audio-note"><span class="demo-badge">演示</span><span>进度按真实时间计算，切到后台或锁屏不会中断；锁屏后可在系统媒体卡片上播放 / 暂停 / 快进 15 秒，回到页面顶部会显示迷你播放条（正式音源接入后自动生效）。</span></div>
     </div>
 
     <div class="card"><p class="label">为什么重要</p><p class="prose">${esc(p.why)}</p></div>
@@ -12051,6 +12409,14 @@ function vMine() {
         <div class="t"><b>${esc(p.name)}</b><small>${esc(p.hook)}</small></div>
         <button class="btn sm ghost" data-act="poi" data-id="${p.id}">进 ›</button></div>`).join('')
       : `<div class="empty">还没有收藏，去讲解点右上角点 ♡。</div>`}
+    </div>
+
+    <div class="card stamps-entry">
+      <div class="t">
+        <p class="label" style="margin:0">🎖 我的集章手账</p>
+        <small>已集 ${S.stamps.length} 枚印章 · ${new Set(S.stamps.map(x => x.city)).size} 座城市 · ${cityBadges().filter(b => b.done).length} 枚城市徽章</small>
+      </div>
+      <button class="btn sm" data-act="go" data-view="stamps">打开集章手账 ›</button>
     </div>
 
     <button class="btn wide" data-act="sharecard" style="margin-top:8px">生成并下载出行卡</button>
@@ -12416,6 +12782,105 @@ function shareCard() {
   } catch (e) { toast('生成失败：' + e.message); }
 }
 
+/* ===== 集章分享长图（Canvas） ===== */
+function makeStampCard() {
+  const mine = S.stamps || [];
+  const ROWS = Math.max(1, Math.ceil(Math.min(mine.length, 12) / 3));
+  const W = 720, H = 396 + ROWS * 150 + 150;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  x.fillStyle = '#f3ede1'; x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#d8cfbc'; x.lineWidth = 2; x.strokeRect(22, 22, W - 44, H - 44);
+  x.fillStyle = '#132e25'; x.fillRect(0, 0, W, 230);
+  x.fillStyle = '#a95735'; x.fillRect(48, 62, 72, 72);
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = 'bold 46px "Noto Serif SC",serif'; x.fillText('巷', 84, 100);
+  x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  x.fillStyle = '#f3ede1'; x.font = 'bold 46px "Noto Serif SC",serif'; x.fillText('我的巷陌集章手账', 144, 100);
+  x.font = '18px sans-serif'; x.fillStyle = 'rgba(243,237,225,.72)';
+  x.fillText('XIANGMO · STAMP BOOK · ' + new Date().toLocaleDateString('zh-CN'), 144, 136);
+  const badges = cityBadges();
+  const stats = [
+    [String(mine.length), '枚印章'],
+    [String(new Set(mine.map(s => s.city)).size), '座城市'],
+    [String(badges.filter(b => b.done).length), '枚城市徽章']
+  ];
+  stats.forEach((s, i) => {
+    const sx = 64 + i * 200;
+    x.fillStyle = '#132e25'; x.font = 'bold 46px "Noto Serif SC",serif'; x.fillText(s[0], sx, 312);
+    x.fillStyle = '#4a5a52'; x.font = '18px sans-serif'; x.fillText(s[1], sx, 344);
+  });
+  x.strokeStyle = '#d8cfbc'; x.beginPath(); x.moveTo(48, 372); x.lineTo(W - 48, 372); x.stroke();
+  const list = mine.slice(0, 12);
+  const cols = 3, colW = 208, rowH = 150, ox = 48, oy = 396, R = 56;
+  list.forEach((s, i) => {
+    const cx = ox + (i % cols) * colW + colW / 2, cy = oy + Math.floor(i / cols) * rowH + 62;
+    x.save();
+    x.translate(cx, cy);
+    x.rotate(((i % 5) - 2) * 0.05);
+    x.strokeStyle = '#a95735'; x.lineWidth = 3; x.beginPath(); x.arc(0, 0, R, 0, Math.PI * 2); x.stroke();
+    x.lineWidth = 1.2; x.beginPath(); x.arc(0, 0, R - 8, 0, Math.PI * 2); x.stroke();
+    x.fillStyle = '#a95735'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = 'bold 10px sans-serif'; x.fillText('巷陌 · ' + (s.city || ''), 0, -34);
+    const nm = String(s.name || '');
+    const fs = nm.length <= 4 ? 21 : nm.length <= 6 ? 16 : 13;
+    x.font = 'bold ' + fs + 'px "Noto Serif SC",serif';
+    if (nm.length > 6) { x.fillText(nm.slice(0, 5), 0, -6); x.fillText(nm.slice(5), 0, 15); }
+    else x.fillText(nm, 0, 2);
+    const d = new Date(s.t);
+    x.font = '9px monospace';
+    x.fillText(d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0'), 0, 33);
+    x.restore();
+  });
+  if (mine.length > 12) {
+    x.fillStyle = '#7c8478'; x.font = '16px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    x.fillText('… 还有 ' + (mine.length - 12) + ' 枚印章', W / 2, H - 128);
+  }
+  x.fillStyle = '#132e25'; x.fillRect(48, H - 112, W - 96, 68);
+  x.fillStyle = '#f3ede1'; x.font = '18px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  x.fillText('巷陌 · 全国人文街区导览 · 走到哪讲到哪', W / 2, H - 71);
+  if (mine.length < 3) {
+    x.fillStyle = '#7c8478'; x.font = '16px sans-serif';
+    x.fillText('走过一座城，盖一枚章 · 还有 ' + (SITES.length - mine.length) + ' 个街区等你', W / 2, H - 128);
+  }
+  return c;
+}
+function shareStampCard() {
+  if (!(S.stamps || []).length) { toast('还没有印章，先去盖一枚吧'); return; }
+  try {
+    const c = makeStampCard();
+    const url = c.toDataURL('image/png');
+    const mask = document.createElement('div');
+    mask.className = 'mask'; mask.dataset.act = 'closeModal';
+    mask.innerHTML = `<div class="modal stamp-sheet" data-stop="1">
+      <div class="helpHead"><b>集章分享长图</b><em>STAMP CARD</em><button style="margin-left:auto" data-act="closeModal">✕</button></div>
+      <img class="stamp-poster" src="${url}" alt="我的巷陌集章手账">
+      <p class="ts-tip" style="margin:6px 0 10px">手机上长按图片即可保存；也可以点下方按钮下载。</p>
+      <div class="grid g2" style="gap:8px">
+        <a class="btn" id="stampDownload" download="巷陌-集章手账.png" href="${url}">下载图片</a>
+        <button class="btn ghost" data-act="stampShareSys">用系统分享</button>
+      </div>
+    </div>`;
+    mask.addEventListener('click', e => { if (e.target === mask) mask.remove(); });
+    document.body.appendChild(mask);
+    record('出行', '生成集章分享长图', '共 ' + S.stamps.length + ' 枚印章', null);
+  } catch (e) { toast('生成失败：' + e.message); }
+}
+function stampShareSys() {
+  try {
+    const c = makeStampCard();
+    c.toBlob(blob => {
+      if (!blob) { toast('生成失败'); return; }
+      const file = new File([blob], '巷陌-集章手账.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: '我的巷陌集章手账' }).catch(() => {});
+      } else {
+        toast('当前浏览器不支持系统分享，请长按图片或点「下载图片」');
+      }
+    }, 'image/png');
+  } catch (e) { toast('生成失败：' + e.message); }
+}
+
 /* ===== toast ===== */
 let toastTimer = null;
 function toast(msg) {
@@ -12497,8 +12962,10 @@ document.addEventListener('click', e => {
       if (!r) break;
       setRouteProgress(r, r.stops.length - 1);
       record('路线', '走完路线：' + r.name, r.stops.length + ' 站', { type: 'route', id });
+      const got = awardStamp(site(), '走完路线');
+      if (got) record('出行', '集章 · ' + site().name, '走完路线', null);
       render();
-      toast('路线已完成，可在「我的」查看记录');
+      toast('路线已完成' + (got ? ' · 集章 +1 🎖' : '') + '，可在「我的」查看记录');
       break;
     }
     case 'cat': S.cat = el.dataset.c; render(); break;
@@ -12523,13 +12990,42 @@ document.addEventListener('click', e => {
       else { S.favs.push(key); toast('已收藏'); record('出行', '收藏「' + p.name + '」', p.cat, { type: 'poi', id }); }
       save(); render(); break;
     }
-    case 'audplay': audioPlay(id); syncAudioBtn(); const sub = $('#subtitle'); if (sub) sub.textContent = S.audio.on ? '正在播放：' + (poi(id) || {}).hook : '已暂停。'; break;
+    case 'audplay': {
+      const a = S.audio;
+      /* 迷你播放条：已离开该街区/讲解页时也继续控制当前这段 */
+      if (a.poiId === id && a.slug && (a.slug !== site().slug || S.view !== 'poi')) {
+        if (a.on) audioPause(); else resumeAudio();
+        break;
+      }
+      audioPlay(id); syncAudioBtn();
+      const sub = $('#subtitle'); if (sub) sub.textContent = S.audio.on ? '正在播放：' + ((poi(id) || {}).hook || '') : '已暂停。';
+      break;
+    }
+    case 'audstop': audioStop(); break;
+    case 'miniOpen': {
+      const a = S.audio; if (!a.poiId) break;
+      switchSiteBySlug(a.slug);
+      if (poi(a.poiId)) go('poi', a.poiId); else go('map');
+      break;
+    }
+    case 'autoGuide': autoGuideToggle(); break;
+    case 'offlinePack': offlinePack(); break;
     case 'audseek': audioSeek(parseInt(el.dataset.d, 10)); break;
     case 'audrate': audioRate(); break;
+    case 'stampNow': {
+      const ok = stampAward(site(), '手动盖章');
+      if (ok) { render(); toast('🎖 已盖章 · ' + site().name); }
+      else toast('这个街区已经盖过章了');
+      break;
+    }
+    case 'stampCard': shareStampCard(); break;
+    case 'stampShareSys': stampShareSys(); break;
     case 'checkin': {
       const p = poi(id); if (!p) break;
       record('景点', '到过「' + p.name + '」', '已记入出行', { type: 'poi', id });
-      toast('已记一笔 · ' + p.name); break;
+      const got = awardStamp(site(), '到达打卡');
+      if (got) record('出行', '集章 · ' + site().name, '到达打卡', null);
+      toast(got ? '已记一笔 · ' + p.name + ' · 集章 +1 🎖' : '已记一笔 · ' + p.name); break;
     }
     case 'askPoi': {
       const p = poi(id); if (!p) break;
@@ -12949,6 +13445,10 @@ if (!S.flows.length) {
   updateSide();
 }
 showSplash();
+/* 定位自动讲解：上次开启过则续上监听（需浏览器仍授权定位） */
+if (S.autoGuide) setTimeout(startAutoWatch, 600);
+window.addEventListener('offline', () => { const b = $('#offlineBanner'); if (b) b.hidden = false; toast('已断网 · 已下载的街区仍可离线使用'); });
+window.addEventListener('online', () => { const b = $('#offlineBanner'); if (b) b.hidden = true; toast('网络已恢复'); });
 
 /* ===== 街区搜索：按 省 / 市 / 区 / 景点名 过滤并定位 ===== */
 function initSiteSearch() {

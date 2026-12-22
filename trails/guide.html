@@ -10,7 +10,7 @@
 <meta property="og:type" content="website" />
 <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" fill="%23a95735"/><text x="50" y="66" font-size="54" text-anchor="middle" fill="%23fff" font-family="serif" font-weight="bold">巷</text></svg>' />
 <meta name="theme-color" content="#F3EFE5" />
-<link rel="stylesheet" href="./styles.css?v=mist7" />
+<link rel="stylesheet" href="./styles.css?v=mist8" />
 <script>
 /* 高德 Key 域名白名单：仅授权域名加载高德脚本，其余域名自动回退到内置 Three.js 地图。
    真正的安全防线仍在高德控制台为该 Key 配置「域名白名单」，此处为前端二次防护。 */
@@ -63,6 +63,15 @@
 <script src="./sites-extra.js"></script>
 <script src="./api.js"></script>
 <script src="./vendor/three.min.js"></script>
-<script src="./app.js?v=mist7"></script>
+<script src="./app.js?v=mist8"></script>
+<script>
+/* 离线街区包：注册 Service Worker（仅 http/https，本地 file:// 不注册） */
+(function () {
+  if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+  });
+})();
+</script>
 </body>
 </html>
