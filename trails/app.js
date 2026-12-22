@@ -12650,6 +12650,15 @@ function renderSearchList() {
   }
   const cnt = $('#mapCountText');
   if (cnt) cnt.textContent = (list.length === st.pois.length ? st.pois.length + ' 处讲解' : list.length + ' / ' + st.pois.length + ' 处讲解') + ' · ' + st.tag;
+  if (S.mapMode !== '2d' && window.__m3dMarkers) {
+    const ids = {};
+    list.forEach(p => { ids[p.id] = 1; });
+    st.pois.forEach(p => {
+      const m = window.__m3dMarkers[p.id];
+      if (!m) return;
+      try { if (ids[p.id]) m.show(); else m.hide(); } catch (e) {}
+    });
+  }
   if (S.mapMode === '2d') {
     const svg = document.querySelector('#main .qmap svg');
     if (svg) { svg.outerHTML = mapSVG(st); applyMapZoom(); }
