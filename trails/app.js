@@ -11368,19 +11368,15 @@ function initAMap3D(hostId) {
     (!S.search.trim() || (p.name + p.hook + p.cat).includes(S.search.trim())));
   const shown = (filtered.length ? filtered : st.pois).slice(0, 14);
   window.__m3dMarkers = {};
-  /* 简单避让：与已放标记过近的点，标签改到下方，避免相互压字 */
-  const placedPx = [];
   shown.forEach((p, i) => {
     const px = p.px || [90 + (i % 4) * 78, 60 + Math.floor(i / 4) * 55];
-    const crowded = placedPx.some(q => Math.abs(q[0] - px[0]) < 78 && Math.abs(q[1] - px[1]) < 40);
-    placedPx.push(px);
     const lng = center[0] + (px[0] - 200) / 400 * SPX;
     const lat = center[1] - (px[1] - 120) / 240 * SPY;
     let marker;
     try {
       marker = new AMap.Marker({
         position: [lng, lat], title: p.name,
-        label: { content: '<div class="amap-lbl">' + esc(p.name) + '</div>', direction: crowded ? 'bottom' : 'top' }
+        label: { content: '<div class="amap-lbl">' + esc(p.name) + '</div>', direction: 'top' }
       });
     } catch (err) { return; }
     marker.on('click', () => go('poi', p.id));
@@ -11388,6 +11384,41 @@ function initAMap3D(hostId) {
     window.__m3dMarkers = window.__m3dMarkers || {};
     window.__m3dMarkers[p.id] = marker;
   });
+  /* 屏幕空间标签避让：按实际投影位置从上到下排布，上方会压字就翻到标记下方 */
+  let layoutTimer = 0;
+  function layoutLabels() {
+    if (!window.M3D || window.M3D.map !== map) return;
+    try {
+      const items = [];
+      shown.forEach(p => {
+        const m = window.__m3dMarkers && window.__m3dMarkers[p.id];
+        if (!m) return;
+        const pt = map.lngLatToContainer(m.getPosition());
+        if (!pt) return;
+        items.push({ p: p, m: m, ax: pt.x, ay: pt.y, w: p.name.length * 12 + 27, h: 31 });
+      });
+      items.sort((a, b) => (a.ay - b.ay) || (a.ax - b.ax));
+      const placed = [];
+      const hit = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 4 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 4;
+      const area = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+      items.forEach(it => {
+        const topR = { x: it.ax - it.w / 2, y: it.ay - 69, w: it.w, h: it.h };
+        const botR = { x: it.ax - it.w / 2, y: it.ay - 6, w: it.w, h: it.h };
+        let dir = 'top', rect = topR;
+        if (placed.some(q => hit(topR, q))) {
+          if (!placed.some(q => hit(botR, q))) { dir = 'bottom'; rect = botR; }
+          else {
+            const tA = placed.reduce((s, q) => s + area(topR, q), 0);
+            const bA = placed.reduce((s, q) => s + area(botR, q), 0);
+            if (bA < tA) { dir = 'bottom'; rect = botR; }
+          }
+        }
+        placed.push(rect);
+        try { it.m.setLabel({ content: '<div class="amap-lbl">' + esc(it.p.name) + '</div>', direction: dir }); } catch (e) {}
+      });
+    } catch (e) {}
+  }
+  function scheduleLayout() { clearTimeout(layoutTimer); layoutTimer = setTimeout(layoutLabels, 220); }
   const filterOn = S.cat !== '全部' || !!S.search.trim();
   if (filterOn) {
     try {
@@ -11413,7 +11444,10 @@ function initAMap3D(hostId) {
     if (keys['d']) map.panRight(6);
     M.raf = requestAnimationFrame(step);
   }
-  map.on('complete', () => { if (tip) tip.textContent = '高德实景 3D · 方向按钮旋转 / 键盘平移 / 点标记进入'; });
+  map.on('complete', () => { if (tip) tip.textContent = '高德实景 3D · 方向按钮旋转 / 键盘平移 / 点标记进入'; layoutLabels(); });
+  try { map.on('mapmove', scheduleLayout); } catch (e) {}
+  setTimeout(layoutLabels, 600);
+  setTimeout(layoutLabels, 1600);
   if (tip) tip.textContent = '高德实景 3D 加载中…';
   step();
   return true;
