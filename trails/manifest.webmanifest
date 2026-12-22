@@ -1,0 +1,16 @@
+{
+  "name": "巷陌 · 全国人文街区导览",
+  "short_name": "巷陌",
+  "description": "全国人文街区与古镇的语音导览，走到哪讲到哪。",
+  "lang": "zh-CN",
+  "start_url": "./guide.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F3EFE5",
+  "theme_color": "#a95735",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -10662,8 +10662,8 @@ const S = {
   photos: [], avatar: '', photoDraft: '',
   qaMsgs: [{ role: 'bot', text: '你好，我是巷陌导览。可以问我：宽窄巷子为什么叫宽窄？磁器口怎么玩？三坊七巷的马鞍墙是什么？', src: null }],
   recog: null,
-  /* 音频：base + startedAt 按真实时间推算进度，切后台/锁屏不会被定时器节流拖慢 */
-  audio: { on: false, base: 0, startedAt: 0, rate: 1, timer: null, poiId: null, slug: null, name: '', hook: '', dur: 0, siteName: '' }
+  /* 音频：mode=file 走真人语音 mp3（锁屏续播）；mode=tts 走浏览器语音合成（base+startedAt 按真实时间计时）；mode=timer 仅计时演示 */
+  audio: { on: false, base: 0, startedAt: 0, rate: 1, timer: null, poiId: null, slug: null, name: '', hook: '', dur: 0, siteName: '', mode: '', text: '' }
 };
 
 /* ---------- 工具 ---------- */
@@ -10758,10 +10758,93 @@ function fmtWhen(t) {
   return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hm;
 }
 
-/* ---------- 音频（按真实时间计时的演示播放器 + 锁屏媒体控制 + 迷你播放条） ---------- */
+/* ---------- 音频：真人语音 mp3（锁屏续播）+ 浏览器语音合成兜底 + 计时演示 ---------- */
+/* 已内置的真人配音（edge-tts 预生成，值为约秒数，仅用于音频加载前显示；加载后以真实时长为准） */
+const AUDIO_READY = {"kuanzhai":{"s1":18.7,"s2":17.7,"s3":17,"s4":17.4,"s5":17.2,"s6":14.4,"s7":20.9},"jinli":{"j1":16,"j2":15.6,"j3":15},"pingjiang":{"p1":14.9,"p2":14.4,"p3":16},"ciqikou":{"c1":16.7,"c2":15.3,"c3":16.1,"c4":15.5},"sanfang":{"f1":16.7,"f2":16.3,"f3":16,"f4":15.4},"zhongyang":{"h1":16.2,"h2":15.6,"h3":15.6,"h4":15}};
+function poiAudioUrl(st, p) {
+  const m = st && AUDIO_READY[st.slug];
+  return (m && p && m[p.id]) ? './audio/' + st.slug + '-' + p.id + '.mp3' : '';
+}
+function poiSpeechText(p) {
+  if (!p) return '';
+  return [p.hook, p.why, p.look ? ('值得看：' + p.look) : ''].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+}
+function speechDurOf(text) {
+  /* 中文朗读约 4.1 字/秒（含标点停顿） */
+  return Math.max(4, Math.round((String(text || '').length / 4.1 + 1.4) * 10) / 10);
+}
+function speechDurAt(text, rate) {
+  return Math.max(2, Math.round(speechDurOf(text) / (rate || 1) * 10) / 10);
+}
+function poiPlayDur(st, p) {
+  if (!st || !p) return 0;
+  const m = AUDIO_READY[st.slug];
+  if (m && m[p.id]) return m[p.id];
+  return speechDurAt(poiSpeechText(p), S.audio.rate || 1);
+}
+function speechOK() { return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined'; }
+function audioModeOf(st, p) {
+  if (poiAudioUrl(st, p)) return 'file';
+  if (speechOK()) return 'tts';
+  return 'timer';
+}
+let _audEl = null, _ttsVoice = null, _ttsWarm = false;
+function audioEl() {
+  if (_audEl) return _audEl;
+  try {
+    _audEl = new Audio();
+    _audEl.preload = 'auto';
+    _audEl.addEventListener('ended', () => { try { audioFinish(); } catch (e) {} });
+    _audEl.addEventListener('error', () => {
+      const a = S.audio; if (a.mode !== 'file' || !a.poiId) return;
+      /* mp3 加载失败（如文件缺失）：退回浏览器语音合成 / 计时演示 */
+      if (speechOK()) {
+        a.mode = 'tts'; a.text = poiSpeechText(poi(a.poiId) || {}); a.dur = speechDurAt(a.text, a.rate);
+        a.base = 0; a.startedAt = Date.now(); speakCurrent();
+      } else {
+        a.mode = 'timer'; a.dur = (poi(a.poiId) || {}).dur || a.dur;
+        a.base = 0; a.startedAt = Date.now();
+      }
+    });
+  } catch (e) { _audEl = null; }
+  return _audEl;
+}
+function pickZhVoice() {
+  if (_ttsWarm) return _ttsVoice;
+  _ttsWarm = true;
+  try {
+    const vs = speechSynthesis.getVoices() || [];
+    const zh = vs.filter(v => /zh/i.test(v.lang || ''));
+    _ttsVoice = zh.find(v => /xiaoxiao|tingting|ting-ting|meijia|yunxi|huihui|yaoyao/i.test(v.name || '')) || zh[0] || null;
+  } catch (e) { _ttsVoice = null; }
+  return _ttsVoice;
+}
+function stopBackend() {
+  if (_audEl) { try { _audEl.pause(); } catch (e) {} }
+  if (speechOK()) { try { speechSynthesis.cancel(); } catch (e) {} }
+}
+function speakCurrent() {
+  const a = S.audio;
+  if (!speechOK() || !a.text) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(a.text);
+    u.lang = 'zh-CN';
+    const v = pickZhVoice(); if (v) u.voice = v;
+    u.rate = a.rate || 1;
+    u.pitch = 1;
+    const myId = a.poiId, mySlug = a.slug;
+    u.onend = () => { const cur = S.audio; if (cur.poiId === myId && cur.slug === mySlug && cur.mode === 'tts' && cur.on) audioFinish(); };
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
 function audioCur() {
   const a = S.audio; if (!a || !a.poiId) return 0;
   const dur = a.dur || 0;
+  if (a.mode === 'file' && _audEl) {
+    const t = _audEl.currentTime || 0;
+    return Math.min(dur, Math.max(0, t));
+  }
   if (!a.on) return Math.min(dur, a.base || 0);
   const t = (a.base || 0) + (Date.now() - (a.startedAt || Date.now())) / 1000 * (a.rate || 1);
   return Math.min(dur, Math.max(0, t));
@@ -10794,9 +10877,9 @@ function mediaSetup() {
       play: () => resumeAudio(),
       pause: () => audioPause(),
       stop: () => audioStop(),
-      seekbackward: () => audioSeek(-15),
-      seekforward: () => audioSeek(15),
-      seekto: (d) => { if (d && typeof d.seekTime === 'number') audioSeekTo(d.seekTime); }
+      seekbackward: () => { if (S.audio.mode === 'file') audioSeek(-15); },
+      seekforward: () => { if (S.audio.mode === 'file') audioSeek(15); },
+      seekto: (d) => { if (S.audio.mode === 'file' && d && typeof d.seekTime === 'number') audioSeekTo(d.seekTime); }
     };
     Object.keys(hs).forEach(k => { try { navigator.mediaSession.setActionHandler(k, hs[k]); } catch (e) {} });
   } catch (e) {}
@@ -10834,33 +10917,52 @@ function syncMiniPlayer() {
 function audioPaint() {
   const a = S.audio; const cur = audioCur(), dur = a.dur || 0;
   const pct = (dur ? Math.min(100, cur / dur * 100) : 0).toFixed(1) + '%';
-  const fill = $('#audFill'), ct = $('#audCur');
-  if (fill) fill.style.width = pct;
-  if (ct) ct.textContent = mmss(cur);
+  /* 讲解页进度条只在「当前页正是这段音频」时刷新，避免旧音频的进度画到别的讲解点上 */
+  if (S.view === 'poi' && a.poiId === S.poiId && a.slug === site().slug) {
+    const fill = $('#audFill'), ct = $('#audCur');
+    if (fill) fill.style.width = pct;
+    if (ct) ct.textContent = mmss(cur);
+  }
   const mf = $('#miniFill'), mc = $('#miniCur');
   if (mf) mf.style.width = pct;
   if (mc) mc.textContent = mmss(cur) + ' / ' + mmss(dur);
 }
+function audioFinish() {
+  const a = S.audio;
+  if (!a.on || !a.poiId) return;
+  a.on = false; clearInterval(a.timer); a.timer = null;
+  a.base = a.dur || 0;
+  if (a.mode === 'file' && _audEl) { try { _audEl.pause(); } catch (e) {} }
+  const kind = a.mode === 'file' ? '真人语音' : a.mode === 'tts' ? '语音合成' : '演示计时';
+  record('景点', '听完「' + a.name + '」讲解', kind + ' · 时长 ' + mmss(a.dur), { type: 'poi', id: a.poiId, slug: a.slug });
+  const st = SITES.find(x => x.slug === a.slug);
+  const got = st ? awardStamp(st, '听完讲解') : false;
+  if (got) record('出行', '集章 · ' + st.name, '听完讲解', null);
+  audioPaint(); syncAudioBtn(); syncMiniPlayer(); mediaState(false);
+  toast('听完「' + a.name + '」讲解' + (got ? ' · 集章 +1 🎖' : ''));
+}
 function audioTick() {
   const a = S.audio; if (!a.on) return;
   const cur = audioCur(), dur = a.dur || 0;
-  if (cur >= dur) {
-    a.base = dur; a.on = false; clearInterval(a.timer); a.timer = null;
-    record('景点', '听完「' + a.name + '」讲解', '音频完播（演示）', { type: 'poi', id: a.poiId, slug: a.slug });
-    const st = SITES.find(x => x.slug === a.slug);
-    const got = st ? awardStamp(st, '听完讲解') : false;
-    if (got) record('出行', '集章 · ' + st.name, '听完讲解', null);
-    audioPaint(); syncAudioBtn(); syncMiniPlayer(); mediaState(false);
-    toast('听完「' + a.name + '」讲解' + (got ? ' · 集章 +1 🎖' : ''));
-    return;
-  }
-  audioPaint(); mediaPos();
+  if (a.mode !== 'file' && cur >= dur) { audioFinish(); return; }
+  if (a.mode === 'file' && _audEl && _audEl.ended) { audioFinish(); return; }
+  audioPaint();
+  if (a.mode === 'file') mediaPos();
 }
 function resumeAudio() {
   const a = S.audio; if (!a.poiId || a.on) return;
-  if (audioCur() >= (a.dur || 0)) a.base = 0;
+  const p = poi(a.poiId);
+  if (audioCur() >= (a.dur || 0) - 0.05) a.base = 0;
+  if (a.mode === 'file' && _audEl) {
+    if ((a.base || 0) <= 0.01) { try { _audEl.currentTime = 0; } catch (e) {} }
+    try { _audEl.playbackRate = a.rate || 1; } catch (e) {}
+    try { const pr = _audEl.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
+  } else if (a.mode === 'tts' && speechOK()) {
+    if (speechSynthesis.paused && speechSynthesis.speaking) { try { speechSynthesis.resume(); } catch (e) {} }
+    else { a.base = 0; a.dur = speechDurAt(a.text || poiSpeechText(p || {}), a.rate); speakCurrent(); }
+  }
   a.on = true; a.startedAt = Date.now();
-  clearInterval(a.timer); a.timer = setInterval(audioTick, 500);
+  clearInterval(a.timer); a.timer = setInterval(audioTick, 250);
   mediaSetup(); mediaState(true); mediaPos();
   syncAudioBtn(); syncMiniPlayer();
 }
@@ -10869,19 +10971,49 @@ function audioPlay(id) {
   if (!p) { toast('没找到这段讲解'); return; }
   const st = site();
   const a = S.audio;
+  const mode = audioModeOf(st, p);
   if (a.on && a.poiId === id && a.slug === st.slug) { audioPause(); return; }
-  if (a.poiId === id && a.slug === st.slug && audioCur() < (a.dur || 0)) { resumeAudio(); return; }
-  a.base = 0; a.poiId = id; a.slug = st.slug; a.name = p.name; a.hook = p.hook; a.dur = p.dur; a.siteName = st.name;
+  if (a.poiId === id && a.slug === st.slug && a.mode === mode && audioCur() > 0.3 && audioCur() < (a.dur || 0) - 0.05) { resumeAudio(); return; }
+  stopBackend();
+  a.base = 0; a.poiId = id; a.slug = st.slug; a.name = p.name; a.hook = p.hook; a.siteName = st.name;
+  a.mode = mode; a.text = '';
+  if (mode === 'file') {
+    const el = audioEl();
+    a.dur = poiPlayDur(st, p);
+    if (el) {
+      const curSlug = a.slug, curId = a.poiId;
+      el.src = poiAudioUrl(st, p);
+      try { el.load(); } catch (e) {}
+      try { el.playbackRate = a.rate || 1; } catch (e) {}
+      try { const pr = el.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
+      const onMeta = () => {
+        if (S.audio.poiId === curId && S.audio.slug === curSlug && isFinite(el.duration) && el.duration > 1) {
+          S.audio.dur = Math.round(el.duration * 10) / 10; audioPaint();
+        }
+        el.removeEventListener('loadedmetadata', onMeta);
+      };
+      el.addEventListener('loadedmetadata', onMeta);
+    }
+  } else if (mode === 'tts') {
+    a.text = poiSpeechText(p);
+    a.dur = speechDurAt(a.text, a.rate);
+    speakCurrent();
+  } else {
+    a.dur = p.dur || 10;
+  }
   a.startedAt = Date.now(); a.on = true;
-  clearInterval(a.timer);
-  a.timer = setInterval(audioTick, 500);
+  clearInterval(a.timer); a.timer = setInterval(audioTick, 250);
   mediaSetup(); mediaState(true); mediaPos();
   syncAudioBtn(); syncMiniPlayer(); audioPaint();
-  record('景点', '播放「' + p.name + '」讲解', '时长 ' + mmss(p.dur) + ' · ' + p.cat, { type: 'poi', id: p.id });
+  const kind = mode === 'file' ? '真人语音' : mode === 'tts' ? '语音合成' : '演示计时';
+  record('景点', '播放「' + p.name + '」讲解', kind + ' · 时长 ' + mmss(a.dur) + ' · ' + p.cat, { type: 'poi', id: p.id });
 }
 function audioPause() {
   const a = S.audio;
-  if (a.on) a.base = audioCur();
+  if (!a.on) return;
+  if (a.mode === 'file' && _audEl) { try { _audEl.pause(); } catch (e) {} a.base = _audEl.currentTime || 0; }
+  else if (a.mode === 'tts' && speechOK()) { a.base = audioCur(); try { speechSynthesis.pause(); } catch (e) {} }
+  else a.base = audioCur();
   a.on = false;
   clearInterval(a.timer); a.timer = null;
   audioPaint(); syncAudioBtn(); syncMiniPlayer(); mediaState(false);
@@ -10889,28 +11021,36 @@ function audioPause() {
 function audioStop() {
   const a = S.audio;
   a.on = false; clearInterval(a.timer); a.timer = null;
-  a.base = 0; a.poiId = null; a.slug = null; a.name = ''; a.hook = ''; a.dur = 0;
+  stopBackend();
+  a.base = 0; a.poiId = null; a.slug = null; a.name = ''; a.hook = ''; a.dur = 0; a.mode = ''; a.text = '';
   audioPaint(); syncAudioBtn(); syncMiniPlayer(); mediaState(false);
   try { if ('mediaSession' in navigator) navigator.mediaSession.metadata = null; } catch (e) {}
 }
 function audioSeek(delta) {
-  const a = S.audio; if (!a.poiId) return;
+  if (S.audio.mode !== 'file') { toast('系统语音合成暂不支持快进快退'); return; }
   audioSeekTo(audioCur() + delta);
 }
 function audioSeekTo(t) {
-  const a = S.audio; if (!a.poiId) return;
-  a.base = Math.max(0, Math.min(a.dur || 0, t));
+  const a = S.audio; if (!a.poiId || a.mode !== 'file') return;
+  const nt = Math.max(0, Math.min(a.dur || 0, t));
+  a.base = nt;
+  if (_audEl) { try { _audEl.currentTime = nt; } catch (e) {} }
   if (a.on) a.startedAt = Date.now();
   audioPaint(); mediaPos();
 }
 function audioRate() {
   const seq = [1, 1.25, 1.5, 2, 0.8];
   const a = S.audio;
-  if (a.on) { a.base = audioCur(); a.startedAt = Date.now(); }
   const i = seq.indexOf(a.rate);
   a.rate = seq[(i + 1) % seq.length];
   const b = $('#audRate'); if (b) b.textContent = a.rate + 'x';
-  audioPaint(); mediaPos(); syncAudioBtn();
+  if (a.mode === 'file' && _audEl) {
+    try { _audEl.playbackRate = a.rate; } catch (e) {}
+  } else if (a.mode === 'tts') {
+    a.dur = speechDurAt(a.text, a.rate);
+    if (a.on) { a.base = 0; a.startedAt = Date.now(); speakCurrent(); }
+  }
+  audioPaint(); mediaPos(); syncMiniPlayer(); syncAudioBtn();
 }
 function syncAudioBtn() {
   const b = $('#audBtn');
@@ -10921,6 +11061,9 @@ function syncAudioBtn() {
   if (sub && S.view === 'poi' && S.audio.poiId && S.audio.slug === site().slug && S.audio.poiId === S.poiId) {
     sub.textContent = S.audio.on ? '正在播放：' + (S.audio.hook || '') : '已暂停。';
   }
+}
+if (speechOK()) {
+  try { speechSynthesis.addEventListener('voiceschanged', () => { _ttsWarm = false; _ttsVoice = null; }); } catch (e) {}
 }
 const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
@@ -11127,6 +11270,7 @@ async function offlinePack() {
     const urls = ['./guide.html', './styles.css' + (v ? '?v=' + v : ''), './app.js' + (v ? '?v=' + v : ''),
       './api.js', './sites-extra.js', './qrcode.min.js', './vendor/three.min.js',
       './bg-' + bgCategory(st) + '.jpg', './season-' + (S.season || 'spring') + '.jpg', './site-' + slug + '.jpg'];
+    Object.keys(AUDIO_READY[slug] || {}).forEach(id => urls.push('./audio/' + slug + '-' + id + '.mp3'));
     const cache = await caches.open(OFFLINE_CACHE);
     let ok = 0;
     await Promise.all(urls.map(u => cache.add(new Request(u, { cache: 'reload' })).then(() => { ok++; }).catch(() => {})));
@@ -12205,6 +12349,18 @@ function vPoi() {
   const sameAud = S.audio.poiId === p.id && S.audio.slug === st.slug;
   const playing = S.audio.on && sameAud;
   const cur = sameAud ? audioCur() : 0;
+  const audMode = (sameAud && S.audio.mode) ? S.audio.mode : audioModeOf(st, p);
+  const pDur = (sameAud && S.audio.dur) ? S.audio.dur : poiPlayDur(st, p);
+  const subIdle = audMode === 'file'
+    ? `点「播放」听这处讲解（真人配音，约 ${mmss(pDur)}，支持锁屏继续播放）。`
+    : audMode === 'tts'
+      ? `点「播放」听这处讲解（由浏览器语音合成即时朗读，约 ${mmss(pDur)}；锁屏后系统可能暂停朗读，回到页面点播放继续）。`
+      : '点「播放」开始计时（当前浏览器不支持语音朗读，仅按时间演示进度）。';
+  const audioNote = audMode === 'file'
+    ? `<span class="demo-badge">真人语音</span><span>预生成配音，下载离线包时一并缓存，断网也能听；切到后台 / 锁屏后会继续播放，锁屏媒体卡片上可播放 / 暂停 / 快进 15 秒；离开讲解页会显示底部迷你播放条。</span>`
+    : audMode === 'tts'
+      ? `<span class="demo-badge">语音合成</span><span>由手机 / 电脑自带的语音引擎即时朗读这段讲解（标题句 + 来历 + 看点），不用额外下载；进度按真实朗读时间计算，切到后台计时不停，但锁屏时系统可能暂停朗读；离开讲解页会显示底部迷你播放条。</span>`
+      : `<span class="demo-badge">演示</span><span>当前浏览器不支持语音朗读，进度按真实时间计时；换用新版 Chrome / Safari / Edge 即可听到讲解。</span>`;
   return `<div class="wrap">
     ${crumb(p.cat, 'map')}
     <div class="poi-hero" style="background:linear-gradient(135deg,${p.color},${shade(p.color)})">
@@ -12222,19 +12378,24 @@ function vPoi() {
             ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg> 暂停'
             : '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg> 播放'}</button>
         <div class="aud-track">
-          <div class="aud-fill" id="audFill" style="width:${(cur / p.dur * 100).toFixed(1)}%"></div>
+          <div class="aud-fill" id="audFill" style="width:${(cur / pDur * 100).toFixed(1)}%"></div>
         </div>
         <span class="mono muted" id="audCur">${mmss(cur)}</span>
-        <span class="mono muted">/ ${mmss(p.dur)}</span>
+        <span class="mono muted">/ ${mmss(pDur)}</span>
       </div>
       <div class="aud-subs">
-        <button class="btn sm ghost" data-act="audseek" data-d="-15">−15s</button>
+        ${audMode === 'file'
+          ? `<button class="btn sm ghost" data-act="audseek" data-d="-15">−15s</button>
         <button class="btn sm ghost" id="audRate" data-act="audrate">${S.audio.rate}x</button>
         <button class="btn sm ghost" data-act="audseek" data-d="15">+15s</button>
-        <span class="muted">切后台 / 锁屏后按真实时间继续计时</span>
+        <span class="muted">真人语音 · 锁屏后可继续播放</span>`
+          : audMode === 'tts'
+            ? `<button class="btn sm ghost" id="audRate" data-act="audrate">${S.audio.rate}x</button>
+        <span class="muted">系统语音合成 · 可暂停 / 倍速</span>`
+            : `<span class="muted">仅计时演示</span>`}
       </div>
-      <p class="subtitle" id="subtitle">${playing ? '正在播放：' + esc(p.hook) : '点「播放」开始听讲解（当前为演示音源：暂无声音，进度按真实时间计时；正式音源接入后即为真实讲解）。'}</p>
-      <div class="audio-note"><span class="demo-badge">演示</span><span>进度按真实时间计算，切到后台或锁屏不会中断；锁屏后可在系统媒体卡片上播放 / 暂停 / 快进 15 秒，回到页面顶部会显示迷你播放条（正式音源接入后自动生效）。</span></div>
+      <p class="subtitle" id="subtitle">${playing ? '正在播放：' + esc(p.hook) : subIdle}</p>
+      <div class="audio-note">${audioNote}</div>
     </div>
 
     <div class="card"><p class="label">为什么重要</p><p class="prose">${esc(p.why)}</p></div>
@@ -12256,7 +12417,7 @@ function vPoi() {
       <button data-act="poi" data-id="${prev.id}">‹ 上一站 · ${esc(prev.name)}</button>
       <button data-act="poi" data-id="${next.id}">下一站 · ${esc(next.name)} ›</button>
     </div></div>
-    <div class="foot"><span>音频为演示播放器，接入后端后可替换真实音源</span></div>
+    <div class="foot"><span>精选街区为真人配音；其余街区由浏览器语音合成即时朗读</span></div>
   </div>`;
 }
 function shade(hex) {

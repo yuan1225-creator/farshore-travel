@@ -1,6 +1,6 @@
 /* 巷陌 · 离线街区包 Service Worker
    版本号须与 guide.html 中 styles.css / app.js 的 ?v= 保持一致（每次发布递增：mist8 → mist9 …） */
-const VER = 'mist8';
+const VER = 'mist9';
 const CORE_CACHE = 'xm-shell-' + VER;      // 页面壳：每次发版换新、自动清旧
 const OFFLINE_CACHE = 'xm-offline-v1';     // 用户手动下载的离线街区包：跨版本保留
 const CORE = [
@@ -10,7 +10,10 @@ const CORE = [
   './api.js',
   './sites-extra.js',
   './qrcode.min.js',
-  './vendor/three.min.js'
+  './vendor/three.min.js',
+  './manifest.webmanifest',
+  './icon-192.png',
+  './icon-512.png'
 ];
 
 self.addEventListener('install', e => {
@@ -59,7 +62,7 @@ self.addEventListener('fetch', e => {
       return caches.open(OFFLINE_CACHE).then(oc => oc.match(req, { ignoreSearch: true })).then(hit2 => {
         if (hit2) return hit2;
         return fetch(req).then(res => {
-          if (res && res.ok && res.type === 'basic' && /\.(?:js|css|jpg|jpeg|png|svg|webp|json|woff2?)$/i.test(url.pathname)) {
+          if (res && res.ok && res.type === 'basic' && /\.(?:js|css|jpg|jpeg|png|svg|webp|json|webmanifest|mp3|woff2?)$/i.test(url.pathname)) {
             const copy = res.clone();
             caches.open(CORE_CACHE).then(c => c.put(req, copy)).catch(() => {});
           }
