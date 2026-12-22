@@ -880,3 +880,36 @@ body.has-mini .wrap{padding-bottom:72px}
 .stamp-sheet{max-width:420px}
 .stamp-poster{display:block;width:100%;max-height:62vh;object-fit:contain;border-radius:10px;border:1px solid #d8cfbc;background:#f3ede1}
 .stamp-sheet a.btn{text-decoration:none !important;display:inline-flex;align-items:center;justify-content:center}
+
+/* ===== 修复层 mist10：一键行程单 + 周边设施 + 避峰建议 ===== */
+.planner{margin:12px 0 18px}
+.planner select{width:100%;padding:10px 12px;border:1px solid #d8cfbc;border-radius:10px;background:#fffdf8;color:#1b2e27;font-size:15px}
+.plan-mini{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border:1px dashed #d8cfbc;border-radius:10px;background:#fffdf8;font-size:13px;color:#33443c}
+.plan-mini b{color:#8c4526}
+.plan-mini .btn{flex:none}
+.plan-page .stat4{margin:12px 0}
+.plan-steps{padding:8px 14px !important;margin:10px 0}
+.pstep{display:flex;align-items:flex-start;gap:12px;padding:11px 0;border-bottom:1px solid #ece5d6}
+.pstep:last-child{border-bottom:none}
+.pstep .pdot{flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#ece5d6;color:#4a5a52;font:600 13px/1 ui-monospace,monospace;margin-top:2px}
+.pstep.current .pdot{background:#a95735;color:#fff;box-shadow:0 0 0 4px rgba(169,87,53,.18)}
+.pstep.done .pdot{background:#2f5d50;color:#fff}
+.pstep .pbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pstep .phead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.pstep .phead b{font-size:15px;color:#1b2e27;font-weight:600}
+.pstep .phead .mono{flex:none;font-size:12px;color:#8a968d !important;white-space:nowrap}
+.pstep small{font-size:12.5px;color:#5b6a60;line-height:1.5}
+.pstep .pnote{color:#33443c}
+.pstep.move .pbody b{color:#8c4526;font-weight:500;font-size:14px}
+.pstep.meal .pbody b,.pstep.free .pbody b{color:#2f5d50;font-weight:500;font-size:14px}
+.pstep.done .pbody b{color:#7c8478;text-decoration:line-through;text-decoration-color:rgba(124,132,120,.5)}
+.pstep .btn{flex:none;margin-top:4px}
+.plan-done{background:#eef5f1 !important;border-color:#b9d3c8 !important}
+.nearby{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.nearby-link{display:inline-flex;align-items:center;gap:4px;padding:8px 12px;border-radius:999px;border:1px solid #d8cfbc;background:#fffdf8;color:#1b2e27 !important;font-size:13px;text-decoration:none !important;line-height:1}
+.nearby-link:hover,.nearby-link:active{background:#f3ede1;border-color:#a95735;color:#8c4526 !important}
+.nearby-tip{margin:6px 0 0;font-size:11.5px;color:#8a968d}
+.nearby-card .nearby{margin-top:4px}
+.best-time{margin:8px 0 4px;padding:9px 12px;border-left:3px solid #a95735;background:#fff5ea;border-radius:0 8px 8px 0;font-size:13px;line-height:1.6;color:#33443c}
+.best-time em{display:inline-block;margin-left:4px;font-style:normal;font-size:11px;color:#8c4526;white-space:nowrap}
+@media(max-width:520px){.pstep .btn{padding:6px 10px}}

@@ -10651,13 +10651,14 @@ function genericPois(s) {
 /* ---------- 状态 ---------- */
 const LS = {
   flows: 'xm3.flows', favs: 'xm3.favs', logged: 'xm3.logged', site: 'xm3.site', nick: 'xm3.nick', splash: 'xm3.splash', splashVer: 'xm3.splashVer', season: 'xm3.season', weather: 'xm3.weather', photos: 'xm3.photos', avatar: 'xm3.avatar',
-  stamps: 'xm3.stamps', autoGuide: 'xm3.autoGuide', offline: 'xm3.offline'
+  stamps: 'xm3.stamps', autoGuide: 'xm3.autoGuide', offline: 'xm3.offline', plan: 'xm3.plan', planProgress: 'xm3.planProgress'
 };
 const S = {
   site: 0, view: 'map', mapMode: '3d', poiId: null, routeId: null, sharePoi: null, season: '', weather: '',
   search: '', cat: '全部', flowFilter: '全部', poiSort: 'default',
   favs: [], flows: [], logged: false, nick: '游客',
   stamps: [], autoGuide: false, offline: {},
+  plan: null, planCity: '', planSpan: 240, planPref: 'any',
   autoState: { watchId: null, lastNear: null, seen: {} },
   photos: [], avatar: '', photoDraft: '',
   qaMsgs: [{ role: 'bot', text: '你好，我是巷陌导览。可以问我：宽窄巷子为什么叫宽窄？磁器口怎么玩？三坊七巷的马鞍墙是什么？', src: null }],
@@ -10707,6 +10708,7 @@ function save() {
     localStorage.setItem(LS.stamps, JSON.stringify(S.stamps || []));
     if (S.autoGuide) localStorage.setItem(LS.autoGuide, '1'); else localStorage.removeItem(LS.autoGuide);
     localStorage.setItem(LS.offline, JSON.stringify(S.offline || {}));
+    if (S.plan) localStorage.setItem(LS.plan, JSON.stringify(S.plan)); else localStorage.removeItem(LS.plan);
   } catch (e) {}
 }
 function load() {
@@ -10731,6 +10733,10 @@ function load() {
     if (!Array.isArray(S.stamps)) S.stamps = [];
     S.autoGuide = localStorage.getItem(LS.autoGuide) === '1';
     S.offline = JSON.parse(localStorage.getItem(LS.offline) || '{}') || {};
+    try {
+      const pl = JSON.parse(localStorage.getItem(LS.plan) || 'null');
+      S.plan = (pl && Array.isArray(pl.steps) && pl.steps.length) ? pl : null;
+    } catch (e) { S.plan = null; }
   } catch (e) {
     S.season = S.season || seasonOfMonth();
     S.weather = S.weather || 'sunny';
@@ -10760,7 +10766,7 @@ function fmtWhen(t) {
 
 /* ---------- 音频：真人语音 mp3（锁屏续播）+ 浏览器语音合成兜底 + 计时演示 ---------- */
 /* 已内置的真人配音（edge-tts 预生成，值为约秒数，仅用于音频加载前显示；加载后以真实时长为准） */
-const AUDIO_READY = {"kuanzhai":{"s1":18.7,"s2":17.7,"s3":17,"s4":17.4,"s5":17.2,"s6":14.4,"s7":20.9},"jinli":{"j1":16,"j2":15.6,"j3":15},"pingjiang":{"p1":14.9,"p2":14.4,"p3":16},"ciqikou":{"c1":16.7,"c2":15.3,"c3":16.1,"c4":15.5},"sanfang":{"f1":16.7,"f2":16.3,"f3":16,"f4":15.4},"zhongyang":{"h1":16.2,"h2":15.6,"h3":15.6,"h4":15}};
+const AUDIO_READY = {"kuanzhai":{"s5":17.2,"s3":17.4,"s2":18.2,"s7":20.5,"s1":18.5,"s6":14.8,"s4":17.1},"jinli":{"j1":16.2,"j2":15.6,"j3":14.6},"pingjiang":{"p2":14.4,"p3":16.2,"p1":15.2},"ciqikou":{"c2":15.3,"c4":15.5,"c3":15.5,"c1":16.3},"sanfang":{"f1":16.8,"f3":16,"f2":16.7,"f4":15.7},"zhongyang":{"h2":15.6,"h3":15.6,"h4":14.6,"h1":16.1},"gugong":{"gg3":18.6,"gg1":19,"gg5":18,"gg4":18.3,"gg2":20.3},"tiantan":{"tt1":19.1,"tt2":18.2,"tt5":17.1,"tt4":17.4,"tt3":19.9},"yiheyuan":{"yhy3":18,"yhy1":18.6,"yhy2":18.8,"yhy5":17.2,"yhy4":16.1},"yuanmingyuan":{"ymy3":17.2,"ymy4":18.3,"ymy1":19.9,"ymy5":18.9,"ymy2":19.2},"gongwangfu":{"gwf2":18.7,"gwf1":18.9,"gwf5":17.1,"gwf4":17.7,"gwf3":17.4},"yonghegong":{"yhg1":18.4,"yhg2":18.4,"yhg3":16.5,"yhg4":18.3,"yhg5":16.7},"zhonggulou":{"zgl1":17.8,"zgl4":17.1,"zgl3":17.2,"zgl5":17.2,"zgl2":17.5},"zhengyangmen":{"zym1":18.5,"zym2":17.3,"zym3":18.6,"zym4":17.3,"zym5":18.6},"yuyuan":{"yy2":17.3,"yy4":16.5,"yy5":18.1,"yy3":16.6,"yy1":21},"xian-citywall":{"xcw1":22.3,"xcw3":17,"xcw5":17.8,"xcw4":16.8,"xcw2":19.5},"dayanta":{"dyt1":18.4,"dyt2":17.1,"dyt3":17.8,"dyt4":17.5,"dyt5":17.8},"dujiangyan":{"djy3":16.6,"djy1":18.4,"djy4":15.7,"djy2":17.7,"djy5":15.9}};
 function poiAudioUrl(st, p) {
   const m = st && AUDIO_READY[st.slug];
   return (m && p && m[p.id]) ? './audio/' + st.slug + '-' + p.id + '.mp3' : '';
@@ -11286,6 +11292,320 @@ async function offlinePack() {
   render();
 }
 
+/* ---------- 一键行程单：按城市 + 时长 + 偏好自动排路线 ---------- */
+const PLAN_SPANS = [[180, '3 小时轻逛'], [240, '半日漫步'], [480, '一日漫游']];
+const PLAN_PREFS = [['any', '随走随逛'], ['建筑', '建筑人文'], ['食味', '市井吃味'], ['名人', '名人旧居']];
+const PLAN_CATS = { '建筑': ['建筑', '历史', '遗址'], '食味': ['食味', '市井'], '名人': ['名人'] };
+function planSiteOf(slug) { return SITES.find(s => s.slug === slug) || null; }
+function planPoi(slug, id) { const s = planSiteOf(slug); return s ? ((s.pois || []).find(p => p.id === id) || null) : null; }
+function planCities() {
+  const m = {};
+  SITES.forEach(s => { const c = cityKeyOf(s); if (!m[c]) m[c] = { city: c, n: 0 }; m[c].n++; });
+  return Object.values(m).sort((a, b) => (b.n - a.n) || a.city.localeCompare(b.city, 'zh-Hans-CN'));
+}
+function planCityDefault() {
+  const cur = cityKeyOf(site());
+  const cs = planCities();
+  return cs.some(c => c.city === cur) ? cur : (cs[0] ? cs[0].city : '北京');
+}
+function planVisitMin(p) { return Math.max(6, Math.round((p.dur || 120) / 60) + 4); }
+function planWalkMin(dist) { return Math.max(1, Math.round((dist || 100) / 80)); }
+function buildPlan(city, span, pref) {
+  const pool = SITES.filter(s => cityKeyOf(s) === city && (s.pois || []).length);
+  if (!pool.length) return null;
+  const prefer = PLAN_CATS[pref] || null;
+  const catRank = p => (prefer && prefer.indexOf(p.cat) < 0 ? 1 : 0);
+  const maxSites = span >= 480 ? 4 : (span >= 240 ? 3 : 2);
+  const siteScore = s => ((s.routes || []).some(r => prefer && r.theme && prefer.indexOf(r.theme) >= 0) ? 100 : 0) + (s.pois || []).length;
+  const orderPois = s => {
+    const pois = (s.pois || []).slice();
+    if (prefer) {
+      const r = (s.routes || []).find(r => prefer.indexOf(r.theme) >= 0);
+      if (r) {
+        const inR = r.stops.map(id => pois.find(p => p.id === id)).filter(Boolean);
+        const rest = pois.filter(p => prefer.indexOf(p.cat) >= 0 && !r.stops.includes(p.id));
+        const out = inR.concat(rest);
+        return out.concat(pois.filter(p => !out.includes(p)));
+      }
+    }
+    const start = (prefer ? pois.find(p => catRank(p) === 0) : null) || pois.slice().sort((a, b) => (b.px ? b.px[1] : 0) - (a.px ? a.px[1] : 0))[0];
+    if (!start) return [];
+    const out = [start];
+    const rest = pois.filter(p => p !== start);
+    while (rest.length) {
+      const cur = out[out.length - 1];
+      const cx = cur.px ? cur.px[0] : 0, cy = cur.px ? cur.px[1] : 0;
+      rest.sort((a, b) => {
+        const d = q => ((q.px ? q.px[0] : 0) - cx) * ((q.px ? q.px[0] : 0) - cx) + ((q.px ? q.px[1] : 0) - cy) * ((q.px ? q.px[1] : 0) - cy);
+        return (catRank(a) - catRank(b)) || (d(a) - d(b));
+      });
+      out.push(rest.shift());
+    }
+    return out;
+  };
+  const moveOf = (a2, b2) => {
+    let km = 2;
+    if (a2 && b2 && a2.coords && b2.coords) km = haversine(a2.coords[1], a2.coords[0], b2.coords[1], b2.coords[0]);
+    const min = km < 1.2 ? Math.max(8, Math.round(km / 0.075)) : Math.max(12, Math.round(km / 0.28));
+    return { km, min };
+  };
+  const steps = [];
+  const usedSites = [];
+  let total = 0, walkM = 0, nPoi = 0, mealDone = false, cur = null;
+  const pushMeal = () => {
+    if (mealDone || span < 240 || total + 45 > span - 10) return false;
+    steps.push({ k: 'meal', name: '午餐 / 歇脚 · 街区内小吃或茶馆', min: 45, note: '自选，不用预约；尽量避开 12:00–13:00 高峰' });
+    total += 45; mealDone = true;
+    return true;
+  };
+  let guard = 0;
+  while (usedSites.length < maxSites && guard++ < 40) {
+    let next = null, mv = null;
+    if (!cur) {
+      const ranked = pool.slice().sort((x, y) => (siteScore(y) - siteScore(x)) || ((y.pois || []).length - (x.pois || []).length));
+      for (const c of ranked) {
+        const fp = orderPois(c)[0];
+        if (fp && planVisitMin(fp) + planWalkMin(fp.dist) <= span - 8) { next = c; break; }
+      }
+      if (!next) break;
+    } else {
+      let best = 1e9;
+      for (const c of pool) {
+        if (usedSites.includes(c)) continue;
+        const m = moveOf(cur, c);
+        if (m.min >= best) continue;
+        const fp = orderPois(c)[0]; if (!fp) continue;
+        const firstCost = m.min + planVisitMin(fp) + planWalkMin(fp.dist);
+        const mealCost = (!mealDone && span >= 240 && total + m.min >= 170) ? 45 : 0;
+        if (total + firstCost + mealCost > span - 8) continue;
+        best = m.min; next = c; mv = m;
+      }
+      if (!next) break;
+      let note;
+      if (mv.km < 1.2) note = '约 ' + Math.max(100, Math.round(mv.km * 1000 / 50) * 50) + ' 米 · 步行可达';
+      else note = '约 ' + (mv.km < 10 ? mv.km.toFixed(1) : Math.round(mv.km)) + ' 公里 · 地铁 / 打车';
+      steps.push({ k: 'move', slug: next.slug, name: '前往 ' + next.name, min: mv.min, dist: Math.round(mv.km * 1000), note });
+      total += mv.min;
+      if (!mealDone && span >= 240 && total >= 170) pushMeal();
+    }
+    const list = orderPois(next);
+    let usedAny = false;
+    for (const p of list) {
+      const vm = planVisitMin(p), wm = planWalkMin(p.dist);
+      if (total + vm + wm > span - 8) break;
+      if (!mealDone && span >= 240 && total >= 160 && total < 195) pushMeal();
+      steps.push({ k: 'poi', slug: next.slug, id: p.id, name: p.name, cat: p.cat, min: vm, walkMin: wm, dist: p.dist || 0, note: p.hook || '' });
+      total += vm + wm; walkM += p.dist || 0; nPoi++; usedAny = true;
+    }
+    if (!usedAny) break;
+    usedSites.push(next); cur = next;
+    if (!mealDone && span >= 240 && total >= 170) pushMeal();
+    if (total >= span - 25) break;
+  }
+  if (!nPoi) return null;
+  pushMeal();
+  if (span - total >= 20) {
+    const left = span - total;
+    steps.push({ k: 'free', name: '自由漫步 / 二刷最爱', min: left, note: '余下的时间回逛喜欢的点位、喝茶歇脚，或临时加点' });
+    total += left;
+  }
+  const spanL = (PLAN_SPANS.find(x => x[0] === span) || [span, '漫步'])[1];
+  const title = city + ' · ' + spanL + (pref !== 'any' ? ' · ' + (PLAN_PREFS.find(x => x[0] === pref) || [pref, ''])[1] : '');
+  return { key: city + '|' + span + '|' + pref + '|' + Date.now().toString(36), city, span, pref, title, t: Date.now(), totalMin: total, walkM, nPoi, sites: usedSites.map(s => s.slug), steps };
+}
+function planProgressKey() { return LS.planProgress; }
+function getPlanProgress(p) {
+  if (!p || !p.steps) return 0;
+  try {
+    const raw = localStorage.getItem(planProgressKey()) || '';
+    const cut = raw.lastIndexOf(':');
+    const k = cut > 0 ? raw.slice(0, cut) : '', v = parseInt(cut > 0 ? raw.slice(cut + 1) : '0', 10);
+    if (k !== p.key) return 0;
+    return Number.isFinite(v) ? Math.max(0, Math.min(p.steps.length, v)) : 0;
+  } catch (e) { return 0; }
+}
+function setPlanProgress(p, i) { try { localStorage.setItem(planProgressKey(), p.key + ':' + i); } catch (e) {} }
+function planClock(elapsed) {
+  const t = 9 * 60 + Math.round(elapsed || 0);
+  return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+}
+function vPlan() {
+  const p = S.plan;
+  if (!p || !p.steps) {
+    return `<div class="wrap plan-page">
+      <p class="kicker">ITINERARY · 行程单</p>
+      <h1>还没有行程单</h1>
+      <p class="lead">到「路线」页选城市、时长和偏好，一键生成一条可以直接照着走的行程。</p>
+      <button class="btn wide" data-act="go" data-view="routes">去生成行程单 ›</button>
+    </div>`;
+  }
+  const cur = getPlanProgress(p);
+  const done = cur >= p.steps.length;
+  const km = (p.walkM / 1000).toFixed(1);
+  let acc = 0;
+  const rows = p.steps.map((st, i) => {
+    const startClock = planClock(acc); acc += (st.min || 0) + (st.walkMin || 0);
+    const cls = st.k + (i === cur && !done ? ' current' : '') + (i < cur || done ? ' done' : '');
+    let meta = '约 ' + (st.min || 0) + ' 分钟';
+    if (st.k === 'poi') meta = '约 ' + st.min + ' 分钟（含讲解与驻足）· 步行约 ' + st.walkMin + ' 分钟';
+    if (st.k === 'move' && st.note) meta = '约 ' + st.min + ' 分钟 · ' + st.note;
+    const act = st.k === 'poi'
+      ? `<button class="btn sm ghost" data-act="planPoi" data-slug="${esc(st.slug)}" data-id="${esc(st.id)}">听 ›</button>`
+      : st.k === 'move'
+        ? `<button class="btn sm ghost" data-act="planSite" data-slug="${esc(st.slug)}">看街区 ›</button>`
+        : '';
+    return `<div class="pstep ${cls}">
+      <div class="pdot">${i < cur || done ? '✓' : (i + 1)}</div>
+      <div class="pbody">
+        <div class="phead"><b>${esc(st.name)}</b><span class="mono muted">${startClock} · ${(st.min || 0) + (st.walkMin || 0)}′</span></div>
+        <small>${esc(meta)}</small>
+        ${st.note && st.k !== 'move' ? `<small class="pnote">${esc(st.note)}</small>` : ''}
+      </div>
+      ${act}
+    </div>`;
+  }).join('');
+  const pct = Math.round(Math.min(1, cur / Math.max(1, p.steps.length)) * 100);
+  const curStep = p.steps[Math.min(cur, p.steps.length - 1)];
+  return `<div class="wrap plan-page">
+    ${crumb('行程单 · ' + p.city, 'routes')}
+    <p class="kicker">ITINERARY · ${esc(p.city)}</p>
+    <h1>${esc(p.title)}</h1>
+    <p class="lead">${p.sites.length} 个街区 · ${p.nPoi} 个讲解点 · 约 ${p.totalMin} 分钟 · 步行约 ${km} 公里（点间估算）</p>
+
+    <div class="stat4">
+      <div class="k"><b>${p.totalMin} 分钟</b><span>预计时长</span></div>
+      <div class="k"><b>${km} 公里</b><span>点间步行</span></div>
+      <div class="k"><b>${p.nPoi} 处</b><span>讲解点</span></div>
+      <div class="k"><b>${p.sites.length} 个</b><span>覆盖街区</span></div>
+    </div>
+
+    ${done
+      ? `<div class="route-next plan-done"><b>✅ 行程已完成：${esc(p.title)}</b><small>已把走过的街区记入出行手账并盖章；可在「我的」查看记录，或生成一张行程长图留作纪念。</small></div>`
+      : `<div class="route-next" aria-live="polite"><b>当前第 ${cur + 1} / ${p.steps.length} 步：${esc(curStep.name)}</b><small>${esc(curStep.note || (curStep.k === 'meal' ? '找个地方坐下吃点东西，顺便歇歇脚' : '按顺序走，不赶时间'))}</small>
+        <div style="margin-top:8px">${curStep.k === 'poi' ? `<button class="btn sm" data-act="planPoi" data-slug="${esc(curStep.slug)}" data-id="${esc(curStep.id)}">听这一站</button>` : curStep.k === 'move' ? `<button class="btn sm" data-act="planSite" data-slug="${esc(curStep.slug)}">打开街区</button>` : ''}
+        <button class="btn sm ghost" data-act="${cur === p.steps.length - 1 ? 'planFinish' : 'planNext'}">${cur === p.steps.length - 1 ? '🏁 走完行程' : '完成这一步，去下一步 ›'}</button></div>
+      </div>`}
+    <div class="route-progress" aria-label="行程进度"><i style="width:${pct}%"></i></div>
+
+    <div class="card plan-steps">${rows}</div>
+
+    <div class="grid g2" style="gap:10px;margin:10px 0">
+      <button class="btn" data-act="planCard">🖼 生成行程分享长图</button>
+      <button class="btn ghost" data-act="go" data-view="routes">重新生成 / 换一条 ›</button>
+    </div>
+    <p class="ts-tip">行程顺序、用时与步行距离为按讲解点位置估算的经验排法，非实时客流；开放时间、临时闭馆以现场公告为准。进度只保存在当前设备。</p>
+    <div class="foot"><span>行程只保存最近一份；走完会为覆盖到的街区各盖一枚章</span><nav><button data-act="go" data-view="mine">回到我的</button></nav></div>
+  </div>`;
+}
+/* ===== 行程分享长图（Canvas） ===== */
+function makePlanCard() {
+  const p = S.plan;
+  if (!p || !p.steps) return null;
+  const list = p.steps.slice(0, 15);
+  const rowH = 74;
+  const W = 720, H = 318 + list.length * rowH + (p.steps.length > list.length ? 34 : 0) + 150;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  x.fillStyle = '#f3ede1'; x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#d8cfbc'; x.lineWidth = 2; x.strokeRect(22, 22, W - 44, H - 44);
+  x.fillStyle = '#132e25'; x.fillRect(0, 0, W, 236);
+  x.fillStyle = '#a95735'; x.fillRect(48, 66, 72, 72);
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = 'bold 46px "Noto Serif SC",serif'; x.fillText('巷', 84, 104);
+  x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  x.fillStyle = '#f3ede1'; x.font = 'bold 38px "Noto Serif SC",serif';
+  let title = p.title; while (x.measureText(title).width > W - 190 && title.length > 6) title = title.slice(0, -2);
+  x.fillText(title, 144, 102);
+  x.font = '18px sans-serif'; x.fillStyle = 'rgba(243,237,225,.72)';
+  x.fillText('XIANGMO · ITINERARY · ' + new Date(p.t || Date.now()).toLocaleDateString('zh-CN'), 144, 138);
+  const km = (p.walkM / 1000).toFixed(1);
+  const stats = [[String(p.totalMin) + ' 分钟', '预计时长'], [km + ' 公里', '点间步行'], [String(p.nPoi) + ' 处', '讲解点'], [String(p.sites.length) + ' 个', '街区']];
+  stats.forEach((s, i) => {
+    const sx = 56 + i * 160;
+    x.fillStyle = '#132e25'; x.font = 'bold 31px "Noto Serif SC",serif'; x.fillText(s[0], sx, 314);
+    x.fillStyle = '#4a5a52'; x.font = '16px sans-serif'; x.fillText(s[1], sx, 342);
+  });
+  x.strokeStyle = '#d8cfbc'; x.beginPath(); x.moveTo(48, 368); x.lineTo(W - 48, 368); x.stroke();
+  let acc = 0;
+  list.forEach((st, i) => {
+    const y = 384 + i * rowH;
+    const clock = planClock(acc); acc += (st.min || 0) + (st.walkMin || 0);
+    x.fillStyle = '#a95735'; x.beginPath(); x.arc(72, y + 26, 19, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'bold 18px sans-serif'; x.fillText(String(i + 1), 72, y + 27);
+    x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+    let nm = st.name; x.font = 'bold 23px "Noto Serif SC",serif'; x.fillStyle = '#1b2e27';
+    while (x.measureText(nm).width > 430 && nm.length > 5) nm = nm.slice(0, -2);
+    x.fillText(nm, 106, y + 24);
+    x.textAlign = 'right'; x.font = '15px monospace'; x.fillStyle = '#8a968d'; x.fillText(clock + ' · ' + (st.min || 0) + '′', W - 52, y + 22);
+    x.textAlign = 'left'; x.font = '15px sans-serif'; x.fillStyle = '#5b6a60';
+    const sub = st.k === 'poi' ? ('约 ' + st.min + ' 分钟 · ' + (st.note || '')) : (st.note || '');
+    let s2 = sub; while (x.measureText(s2).width > W - 160 && s2.length > 4) s2 = s2.slice(0, -1);
+    x.fillText(s2, 106, y + 50);
+    if (i < list.length - 1) { x.strokeStyle = '#e3dac8'; x.beginPath(); x.moveTo(106, y + rowH - 8); x.lineTo(W - 52, y + rowH - 8); x.stroke(); }
+  });
+  if (p.steps.length > list.length) {
+    x.fillStyle = '#7c8478'; x.font = '16px sans-serif'; x.textAlign = 'center';
+    x.fillText('… 还有 ' + (p.steps.length - list.length) + ' 步', W / 2, H - 130);
+  }
+  x.fillStyle = '#132e25'; x.fillRect(48, H - 112, W - 96, 68);
+  x.fillStyle = '#f3ede1'; x.font = '18px sans-serif'; x.textAlign = 'center';
+  x.fillText('巷陌 · 全国人文街区导览 · 走到哪讲到哪', W / 2, H - 71);
+  return c;
+}
+function sharePlanCard() {
+  if (!S.plan) { toast('还没有行程单'); return; }
+  try {
+    const c = makePlanCard(); if (!c) return;
+    const url = c.toDataURL('image/png');
+    const mask = document.createElement('div');
+    mask.className = 'mask'; mask.dataset.act = 'closeModal';
+    mask.innerHTML = `<div class="modal stamp-sheet" data-stop="1">
+      <div class="helpHead"><b>行程分享长图</b><em>ITINERARY</em><button style="margin-left:auto" data-act="closeModal">✕</button></div>
+      <img class="stamp-poster" src="${url}" alt="我的巷陌行程单">
+      <p class="ts-tip" style="margin:6px 0 10px">手机上长按图片即可保存；也可以点下方按钮下载。</p>
+      <div class="grid g2" style="gap:8px">
+        <a class="btn" id="planDownload" download="巷陌-行程单.png" href="${url}">下载图片</a>
+        <button class="btn ghost" data-act="planShareSys">用系统分享</button>
+      </div>
+    </div>`;
+    mask.addEventListener('click', e => { if (e.target === mask) mask.remove(); });
+    document.body.appendChild(mask);
+    record('出行', '生成行程分享长图', S.plan.title, null);
+  } catch (e) { toast('生成失败：' + e.message); }
+}
+function planShareSys() {
+  try {
+    const c = makePlanCard(); if (!c) return;
+    c.toBlob(blob => {
+      if (!blob) { toast('生成失败'); return; }
+      const file = new File([blob], '巷陌-行程单.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: S.plan ? S.plan.title : '我的巷陌行程单' }).catch(() => {});
+      else toast('当前浏览器不支持系统分享，请长按图片或点「下载图片」');
+    }, 'image/png');
+  } catch (e) { toast('生成失败：' + e.message); }
+}
+
+/* ---------- 现场实用信息：周边设施快捷搜索 + 避峰建议 ---------- */
+function amapNear(keyword, st) {
+  const c = (st && st.coords) ? (st.coords[0] + ',' + st.coords[1]) : '';
+  return 'https://uri.amap.com/search?keyword=' + encodeURIComponent(keyword) + (c ? '&center=' + c + '&radius=800' : '') + '&callnative=0';
+}
+const NEAR_ITEMS = [['公共厕所', '🚻 厕所'], ['停车场', '🅿️ 停车'], ['地铁站', '🚇 地铁'], ['游客中心', 'ℹ️ 游客中心']];
+function nearbyHTML(st) {
+  if (!st || !st.coords) return '';
+  return `<div class="nearby" aria-label="周边设施（高德地图搜索）">${NEAR_ITEMS.map(([kw, lb]) => `<a class="nearby-link" href="${amapNear(kw, st)}" target="_blank" rel="noopener">${lb}</a>`).join('')}</div>
+    <p class="nearby-tip">周边设施由高德地图搜索当前街区 800 米范围，点开即可导航。</p>`;
+}
+function bestTimeTip(st) {
+  const d = new Date(); const w = d.getDay(); const weekend = (w === 0 || w === 6);
+  const season = S.season || seasonOfMonth();
+  if (weekend) return '今天 ' + (w === 0 ? '周日' : '周六') + ' 通常是客流高峰，热门时段约 11:00–15:00；建议 9:30 前或 16:00 后进街区，拍照和收听都更从容。';
+  if (season === 'summer') return '夏季正午日照强，建议 9:00–11:00 或 17:00 后逛，避开 12:00–16:00 的暴晒时段。';
+  if (season === 'winter') return '冬季下午四点半后光线转暗，建议 9:30–15:30 之间进街区，留足拍照时间。';
+  if (w === 5) return '明天就是周末，今天（周五）午后相对宽松；如果只能周末来，尽量选上午 10 点前。';
+  return '今天是工作日，人流通常比周末宽松；上午 9:30–11:30 和午后 14:00–16:00 都适合慢慢逛。';
+}
+
 /* ---------- 路由 ---------- */
 const NAV = [['map', '地图'], ['personal', '主页'], ['routes', '路线'], ['qa', '问答'], ['mine', '我的']];
 function go(view, id) {
@@ -11313,7 +11633,7 @@ function parseHash() {
   S.sharePoi = null;
   S.poiId = parts[1] || null;
   S.routeId = parts[1] || null;
-  if (!['map', 'map3d', 'poi', 'routes', 'route', 'mine', 'qa', 'recognize', 'about', 'personal', 'stamps'].includes(S.view)) S.view = 'map';
+  if (!['map', 'map3d', 'poi', 'routes', 'route', 'plan', 'mine', 'qa', 'recognize', 'about', 'personal', 'stamps'].includes(S.view)) S.view = 'map';
   if (S.view === 'poi' && !poi(S.poiId)) S.view = 'map';
   if (S.view === 'route' && !route(S.routeId)) S.view = 'routes';
 }
@@ -11376,16 +11696,16 @@ function render() {
     }).join('');
   }
   const nav = $('#nav');
-  if (nav) nav.innerHTML = NAV.map(([v, n]) => `<button data-act="go" data-view="${v}" class="${S.view === v || (v === 'routes' && S.view === 'route') || (v === 'map' && (S.view === 'poi' || S.view === 'share' || S.view === 'map3d')) || (v === 'mine' && S.view === 'stamps') ? 'on' : ''}">${n}</button>`).join('');
+  if (nav) nav.innerHTML = NAV.map(([v, n]) => `<button data-act="go" data-view="${v}" class="${S.view === v || (v === 'routes' && (S.view === 'route' || S.view === 'plan')) || (v === 'map' && (S.view === 'poi' || S.view === 'share' || S.view === 'map3d')) || (v === 'mine' && S.view === 'stamps') ? 'on' : ''}">${n}</button>`).join('');
   document.querySelectorAll('.tab').forEach(t => {
     const v = t.dataset.view;
-    const on = v === S.view || (v === 'routes' && S.view === 'route') || (v === 'map' && (S.view === 'poi' || S.view === 'share' || S.view === 'map3d')) || (v === 'mine' && S.view === 'stamps');
+    const on = v === S.view || (v === 'routes' && (S.view === 'route' || S.view === 'plan')) || (v === 'map' && (S.view === 'poi' || S.view === 'share' || S.view === 'map3d')) || (v === 'mine' && S.view === 'stamps');
     t.classList.toggle('on', on);
   });
   updateSide();
   const main = $('#main');
   main.innerHTML = ({
-    map: vMap, map3d: vMap3D, poi: vPoi, routes: vRoutes, route: vRoute, share: vShare, personal: vPersonal,
+    map: vMap, map3d: vMap3D, poi: vPoi, routes: vRoutes, route: vRoute, plan: vPlan, share: vShare, personal: vPersonal,
     mine: vMine, qa: vQa, recognize: vRecognize, about: vAbout, stamps: vStamps
   }[S.view] || vMap)();
   try {
@@ -11394,7 +11714,7 @@ function render() {
     const curR = S.view === 'route' ? route(S.routeId) : null;
     const pageName = curP ? curP.name + ' · ' + st.name
       : curR ? curR.name + ' · ' + st.name
-      : { routes: '主题路线', mine: '我的出行手账', qa: '街区问答', recognize: '拍照识别', about: '关于', personal: '我的主页', share: '分享的讲解', stamps: '集章手账' }[S.view]
+      : { routes: '主题路线', route: '路线详情', plan: '行程单', mine: '我的出行手账', qa: '街区问答', recognize: '拍照识别', about: '关于', personal: '我的主页', share: '分享的讲解', stamps: '集章手账' }[S.view]
         || st.name + ' · 街区导览';
     document.title = '巷陌 · ' + pageName;
   } catch (e) {}
@@ -11643,6 +11963,8 @@ function vMap() {
       <p class="ts-must"><b>只留半小时</b>，先看这 ${snap.must.length} 处：
         ${snap.must.map(p => `<button class="chip" data-act="poi" data-id="${p.id}">${p.dist}m · ${esc(p.name)}</button>`).join('')}
       </p>
+      <p class="best-time">🕰 ${esc(bestTimeTip(st))} <em>经验建议 · 非实时客流</em></p>
+      ${nearbyHTML(st)}
       <p class="ts-tip">开放时间、门票和入口位置以现场公告为准；步行可直接点“导航到街区”，或在地图页逐个点开讲解点看导航。</p>
     </section>
 
@@ -12400,6 +12722,7 @@ function vPoi() {
 
     <div class="card"><p class="label">为什么重要</p><p class="prose">${esc(p.why)}</p></div>
     <div class="card"><p class="label">值得看</p><p class="prose">${esc(p.look)}</p></div>
+    <div class="card nearby-card"><p class="label">周边设施 · 高德地图</p>${nearbyHTML(st) || '<p class="ts-tip">当前街区暂无坐标，无法搜索周边设施。</p>'}</div>
 
     <div class="grid g2" style="gap:10px;margin:10px 0">
       <button class="btn ghost" data-act="go" data-view="recognize">📷 拍照识别</button>
@@ -12432,10 +12755,31 @@ function crumb(label, backView) {
 /* ===== 路线列表 ===== */
 function vRoutes() {
   const st = site();
+  const cities = planCities();
+  const curCity = (S.planCity && cities.some(c => c.city === S.planCity)) ? S.planCity : planCityDefault();
+  const curSpan = S.planSpan || 240;
+  const curPref = S.planPref || 'any';
+  const spanLabel = (PLAN_SPANS.find(x => x[0] === curSpan) || [240, '半日漫步'])[1];
+  const prefLabel = (PLAN_PREFS.find(x => x[0] === curPref) || ['any', '随走随逛'])[1];
   return `<div class="wrap">
     <p class="kicker">ROUTES · 主题路线</p>
     <h1>按主题走一条线</h1>
-    <p class="lead">每条线都标明起点、终点、预计用时和站点顺序；点开后可按“当前站—下一站”走。</p>
+    <p class="lead">想省心就一键生成行程单；想自己挑，就看下面的主题路线。</p>
+
+    <div class="card planner" id="planner">
+      <div class="ts-head"><p class="label" style="margin:0">🧭 一键生成行程单</p><span class="demo-badge">城市 · 时长 · 偏好</span></div>
+      <p class="ts-tip" style="margin:6px 0 10px">选城市、有多久、想逛什么，自动排好顺序、步行用时和午餐点；生成后可边走边打卡，走完自动为覆盖的街区盖章，还能生成行程长图分享。</p>
+      <div class="field"><label for="planCity">城市</label>
+        <select id="planCity" data-act="planCity">${cities.map(c => `<option value="${esc(c.city)}"${c.city === curCity ? ' selected' : ''}>${esc(c.city)}（${c.n} 个街区）</option>`).join('')}</select>
+      </div>
+      <p class="label" style="margin:12px 0 4px">有多久</p>
+      <div class="chips">${PLAN_SPANS.map(([v, l]) => `<button class="chip ${curSpan === v ? 'on' : ''}" data-act="planSpan" data-v="${v}">${l}</button>`).join('')}</div>
+      <p class="label" style="margin:12px 0 4px">想逛什么</p>
+      <div class="chips">${PLAN_PREFS.map(([v, l]) => `<button class="chip ${curPref === v ? 'on' : ''}" data-act="planPref" data-v="${v}">${l}</button>`).join('')}</div>
+      <button class="btn wide" data-act="planBuild" style="margin-top:14px">✨ 生成「${esc(curCity)} · ${esc(spanLabel)} · ${esc(prefLabel)}」</button>
+      ${S.plan ? `<div class="plan-mini"><span>当前行程单：<b>${esc(S.plan.title)}</b></span><button class="btn sm ghost" data-act="go" data-view="plan">查看 / 继续走 ›</button></div>` : ''}
+    </div>
+
     ${st.routes.map(r => {
       const stops = r.stops.map(id => poi(id)).filter(Boolean);
       const start = stops[0]?.name || '待确认';
@@ -13129,6 +13473,47 @@ document.addEventListener('click', e => {
       toast('路线已完成' + (got ? ' · 集章 +1 🎖' : '') + '，可在「我的」查看记录');
       break;
     }
+    case 'planSpan': S.planSpan = parseInt(el.dataset.v, 10) || 240; save(); render(); break;
+    case 'planPref': S.planPref = el.dataset.v || 'any'; save(); render(); break;
+    case 'planBuild': {
+      const city = S.planCity || planCityDefault();
+      const p = buildPlan(city, S.planSpan || 240, S.planPref || 'any');
+      if (!p) { toast('这个城市暂时排不出行程，换一个城市试试'); break; }
+      S.plan = p; save(); setPlanProgress(p, 0);
+      record('出行', '生成行程单：' + p.title, p.nPoi + ' 个讲解点 · 约 ' + p.totalMin + ' 分钟', null);
+      go('plan'); toast('行程单已生成：' + p.nPoi + ' 个讲解点，约 ' + p.totalMin + ' 分钟');
+      break;
+    }
+    case 'planNext': {
+      const p = S.plan; if (!p) break;
+      const cur = getPlanProgress(p);
+      const next = Math.min(p.steps.length - 1, cur + 1);
+      setPlanProgress(p, next);
+      record('行程', '行程打卡：' + p.title, '完成第 ' + (cur + 1) + ' 步 · ' + p.steps[cur].name, null);
+      render(); toast(next > cur ? '已完成「' + p.steps[cur].name + '」，下一站：' + p.steps[next].name : '已更新进度');
+      break;
+    }
+    case 'planFinish': {
+      const p = S.plan; if (!p) break;
+      setPlanProgress(p, p.steps.length);
+      let got = 0, names = [];
+      (p.sites || []).forEach(sl => { const st = planSiteOf(sl); if (st && awardStamp(st, '走完行程')) { got++; names.push(st.name); record('出行', '集章 · ' + st.name, '走完行程', null); } });
+      record('行程', '走完行程：' + p.title, p.steps.length + ' 步 · ' + p.nPoi + ' 个讲解点', null);
+      render();
+      toast('行程已完成' + (got ? ' · 新盖章 ' + got + ' 枚 🎖' : '') + '，可在「我的」查看手账');
+      break;
+    }
+    case 'planPoi': {
+      const st2 = planSiteOf(el.dataset.slug); if (!st2) break;
+      switchSiteBySlug(el.dataset.slug);
+      go('poi', el.dataset.id); break;
+    }
+    case 'planSite': {
+      if (!planSiteOf(el.dataset.slug)) break;
+      switchSiteBySlug(el.dataset.slug); go('map'); break;
+    }
+    case 'planCard': sharePlanCard(); break;
+    case 'planShareSys': planShareSys(); break;
     case 'cat': S.cat = el.dataset.c; render(); break;
     case 'poiSort': S.poiSort = (S.poiSort === 'near' ? 'default' : 'near'); render(); break;
     case 'focusSearch': { const i = $('#siteSearch'); if (i) { i.focus(); i.select(); i.dispatchEvent(new Event('focus')); } break; }
@@ -13331,6 +13716,7 @@ document.addEventListener('change', e => {
     if (S.view === 'poi' || S.view === 'route') S.view = 'map';
     parseHash(); render(); window.scrollTo(0, 0);
   }
+  if (el.dataset.act === 'planCity') { S.planCity = el.value || ''; save(); render(); }
   if (el.dataset.act === 'pickimg' && el.files && el.files[0]) {
     const r = RECOG_POOL[Math.floor(Math.random() * RECOG_POOL.length)];
     S.recog = r;

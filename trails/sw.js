@@ -1,6 +1,6 @@
 /* 巷陌 · 离线街区包 Service Worker
-   版本号须与 guide.html 中 styles.css / app.js 的 ?v= 保持一致（每次发布递增：mist8 → mist9 …） */
-const VER = 'mist9';
+   版本号须与 guide.html 中 styles.css / app.js 的 ?v= 保持一致（每次发布递增：mist8 → mist10 …） */
+const VER = 'mist10';
 const CORE_CACHE = 'xm-shell-' + VER;      // 页面壳：每次发版换新、自动清旧
 const OFFLINE_CACHE = 'xm-offline-v1';     // 用户手动下载的离线街区包：跨版本保留
 const CORE = [
@@ -59,7 +59,7 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     caches.match(req).then(hit => {
       if (hit) return hit;
-      return caches.open(OFFLINE_CACHE).then(oc => oc.match(req, { ignoreSearch: true })).then(hit2 => {
+      return caches.open(OFFLINE_CACHE).then(oc => (/\/audio\//.test(url.pathname) ? oc.match(req, { ignoreSearch: true }) : null)).then(hit2 => {
         if (hit2) return hit2;
         return fetch(req).then(res => {
           if (res && res.ok && res.type === 'basic' && /\.(?:js|css|jpg|jpeg|png|svg|webp|json|webmanifest|mp3|woff2?)$/i.test(url.pathname)) {
