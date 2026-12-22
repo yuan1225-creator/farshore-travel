@@ -37,11 +37,15 @@ const SITES = [
       { id: 's6', name: '砖砌照壁', cat: '建筑', dist: 90, dur: 96, color: '#7a5b38', px: [150, 206],
         hook: '一堵照壁，是院子的「屏风」。',
         why: '照壁挡视线、聚气，也承载砖雕纹样，是院落空间序列的第一道礼。',
-        look: '砖雕纹样、须弥座、瓦檐压顶。' }
+        look: '砖雕纹样、须弥座、瓦檐压顶。' },
+      { id: 's7', name: '巷口小吃摊', cat: '食味', dist: 140, dur: 132, color: '#8a5a3f', px: [118, 54],
+        hook: '三大炮的响、糖油果子的甜，都在这几步路里。',
+        why: '宽窄巷子的味觉记忆藏在街边小吃里：三大炮、糖油果子、伤心凉粉与盖碗茶，是成都人逛巷子的老搭配。',
+        look: '三大炮、糖油果子、盖碗茶、糖画。' }
     ],
     routes: [
-      { id: 'r1', name: '少城建筑线', theme: '建筑', min: 68, desc: '从门头读到照壁，一条线看尽川西院落做法。', stops: ['s1', 's2', 's4'] },
-      { id: 'r2', name: '市井食味线', theme: '食味', min: 45, desc: '边走边吃，从文化墙到小吃摊的市井半日。', stops: ['s3', 's6', 's2'] },
+      { id: 'r1', name: '少城建筑线', theme: '建筑', min: 68, desc: '从拴马石到恺庐，一条线看尽川西院落做法。', stops: ['s1', 's2', 's4'] },
+      { id: 'r2', name: '市井食味线', theme: '食味', min: 45, desc: '边走边吃，从文化墙到小吃摊的市井半日。', stops: ['s3', 's7', 's2'] },
       { id: 'r3', name: '名人旧居线', theme: '名人', min: 90, desc: '小洋楼与恺庐之间，寻访旧时人事。', stops: ['s5', 's4', 's1'] }
     ]
   },
@@ -10610,19 +10614,19 @@ const SITES = [
 ];
 
 const QA_DB = [
-  { k: ['为什么', '名字', '宽窄', '叫'], a: '宽窄巷子由宽巷子、窄巷子、井巷子三条平行的清代街巷组成，宽巷子较宽、窄巷子较窄，井巷子因旧时水井得名，合称「宽窄巷子」。', src: 's2' },
-  { k: ['拴马石', '停车', '系马'], a: '拴马石是院门前供骑马来客系缰下马的石构件，方孔穿绳，是旧时门第与往来的标记。', src: 's1' },
-  { k: ['磁器口', '码头', '怎么玩', '重庆'], a: '半天建议走「码头岁月线」：磁器口牌坊 → 沙磁文化墙 → 嘉陵江渡口，约 60 分钟，正好沿老街走向读完水码头的故事。', src: 'c1' },
-  { k: ['三坊七巷', '马鞍墙', '福州'], a: '马鞍墙是闽派民居的防火墙，起伏如马鞍；三坊七巷里南后街是中轴，西侧三坊东侧七巷，走「坊巷人文线」最省脚力。', src: 'f4' },
-  { k: ['中央大街', '面包石', '哈尔滨'], a: '面包石是 1924 年立砌铺设的俄式方石路；从石头读起，再看马迭尔宾馆的新艺术立面，最后到江畔防洪纪念塔收尾。', src: 'h1' },
-  { k: ['路线', '推荐', '一天', '半天'], a: '每个街区都配了主题路线：宽窄巷子选「少城建筑线」，磁器口选「码头岁月线」，三坊七巷选「坊巷人文线」，中央大街选「大街百年线」。', src: null },
-  { k: ['门票', '开放', '免费'], a: '这些街区大多全天免费开放，部分院落与展馆单独收费；听讲解不设门槛，点开就能听。', src: null }
+  { k: ['为什么', '名字', '宽窄', '叫'], a: '宽窄巷子由宽巷子、窄巷子、井巷子三条平行的清代街巷组成，宽巷子较宽、窄巷子较窄，井巷子因旧时水井得名，合称「宽窄巷子」。', src: 's2', site: 'kuanzhai' },
+  { k: ['拴马石', '停车', '系马'], a: '拴马石是院门前供骑马来客系缰下马的石构件，方孔穿绳，是旧时门第与往来的标记。', src: 's1', site: 'kuanzhai' },
+  { k: ['磁器口', '码头', '怎么玩', '重庆'], a: '半天建议走「码头岁月线」：磁器口牌坊 → 沙磁文化墙 → 嘉陵江渡口，约 60 分钟，正好沿老街走向读完水码头的故事。', src: 'c1', site: 'ciqikou' },
+  { k: ['三坊七巷', '马鞍墙', '福州'], a: '马鞍墙是闽派民居的防火墙，起伏如马鞍；三坊七巷里南后街是中轴，西侧三坊东侧七巷，走「坊巷人文线」最省脚力。', src: 'f4', site: 'sanfang' },
+  { k: ['中央大街', '面包石', '哈尔滨'], a: '面包石是 1924 年立砌铺设的俄式方石路；从石头读起，再看马迭尔宾馆的新艺术立面，最后到江畔防洪纪念塔收尾。', src: 'h1', site: 'zhongyang' },
+  { k: ['路线', '推荐', '一天', '半天'], a: '每个街区都配了主题路线：宽窄巷子选「少城建筑线」，磁器口选「码头岁月线」，三坊七巷选「坊巷人文线」，中央大街选「大街百年线」。', src: null, site: null },
+  { k: ['门票', '开放', '免费'], a: '这些街区大多全天免费开放，部分院落与展馆单独收费；听讲解不设门槛，点开就能听。', src: null, site: null }
 ];
 
 const RECOG_POOL = [
-  { name: '砖雕门头', conf: 0.92, poi: 's2' }, { name: '拴马石', conf: 0.88, poi: 's1' },
-  { name: '马鞍墙', conf: 0.86, poi: 'f4' }, { name: '面包石路面', conf: 0.90, poi: 'h1' },
-  { name: '吊脚楼', conf: 0.83, poi: 'c4' }, { name: '砖砌照壁', conf: 0.79, poi: 's6' }
+  { name: '砖雕门头', conf: 0.92, poi: 's2', site: 'kuanzhai' }, { name: '拴马石', conf: 0.88, poi: 's1', site: 'kuanzhai' },
+  { name: '马鞍墙', conf: 0.86, poi: 'f4', site: 'sanfang' }, { name: '面包石路面', conf: 0.90, poi: 'h1', site: 'zhongyang' },
+  { name: '吊脚楼', conf: 0.83, poi: 'c4', site: 'ciqikou' }, { name: '砖砌照壁', conf: 0.79, poi: 's6', site: 'kuanzhai' }
 ];
 
 /* ---------- 古镇扩展：通用讲解点生成与数据合并 ---------- */
@@ -10651,7 +10655,7 @@ const LS = {
 const S = {
   site: 0, view: 'map', mapMode: '3d', poiId: null, routeId: null, sharePoi: null, season: '', weather: '',
   search: '', cat: '全部', flowFilter: '全部', poiSort: 'default',
-  favs: [], flows: [], logged: false, nick: '女嘉宾',
+  favs: [], flows: [], logged: false, nick: '游客',
   photos: [], avatar: '', photoDraft: '',
   qaMsgs: [{ role: 'bot', text: '你好，我是巷陌导览。可以问我：宽窄巷子为什么叫宽窄？磁器口怎么玩？三坊七巷的马鞍墙是什么？', src: null }],
   recog: null,
@@ -10664,6 +10668,9 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const site = () => SITES[S.site];
 const poi = id => site().pois.find(p => p.id === id);
 const route = id => site().routes.find(r => r.id === id);
+/* 收藏用「街区slug:讲解点id」复合键，避免不同街区的同名 id（如 s1、zb1）互相串号 */
+const poiKey = id => site().slug + ':' + id;
+function resetSiteFilters() { S.search = ''; S.cat = '全部'; S.poiSort = 'default'; }
 /* 近似坐标街区：数据里 approx:true 表示经纬度为城市/县域级估算，非精确门牌位置 */
 const isApprox = s => !!(s && s.approx);
 const approxBadge = (s, cls) => isApprox(s)
@@ -10671,7 +10678,7 @@ const approxBadge = (s, cls) => isApprox(s)
 /* 街区按类型归入 12 类背景图（与 styles.css 的 bg-* 图片对应）；81 个 tag 全覆盖 */
 const TAG_BG = {"古镇":"village","古村":"village","古寨":"village","侗寨":"village","苗寨":"village","羌寨":"village","藏寨碉楼":"village","屯堡":"village","土楼":"village","侨乡":"village","古寨梯田":"village","梯田":"village","碉楼":"village","水乡":"village","武侯":"village","少城":"village","坊巷":"village","百年老街":"village","老街":"village","古巷":"village","古建":"heritage","建筑":"heritage","古建群":"heritage","近代建筑":"heritage","仿古建筑":"heritage","宫殿":"heritage","王府":"heritage","宫苑":"heritage","宅院":"heritage","民居":"heritage","古建园林":"heritage","古建遗址":"heritage","古堡":"heritage","姑苏":"heritage","祭坛":"heritage","历史":"heritage","古城":"oldtown","古都":"oldtown","古商城":"oldtown","城门":"oldtown","关隘":"oldtown","古城古镇":"oldtown","名山古城":"oldtown","园林古城":"oldtown","泉城":"oldtown","水码头":"oldtown","山城建筑":"oldtown","俄式小镇":"oldtown","古城遗址":"oldtown","寺庙":"temple","庙宇":"temple","佛教名山":"temple","道教名山":"temple","道观":"temple","古塔":"temple","名山古寺":"temple","名山古建":"temple","陵庙":"temple","圣迹":"temple","遗址":"ruins","遗址关隘":"ruins","遗址陵寝":"ruins","红色旧址":"ruins","墓葬":"ruins","湖泊陵寝":"ruins","石窟":"grotto","石刻":"grotto","古桥":"grotto","名山":"mountain","山水溶洞":"mountain","水利名山":"mountain","观景":"mountain","名胜":"mountain","皇家园林":"garden","园林":"garden","名湖":"garden","古镇园林":"garden","陵寝":"tomb","陵墓":"tomb","长城":"greatwall","博物馆":"museum"};
 const bgCategory = s => TAG_BG[String((s && s.tag) || '')] || 'other';
-const CATS = ['全部', '建筑', '市井', '名人', '食味', '历史', '观景', '古镇', '古村', '古城', '水乡', '古堡'];
+const CATS = ['全部', '建筑', '市井', '名人', '食味', '历史', '观景', '古镇', '古村', '古城', '水乡', '古堡', '遗址'];
 const SEASONS = [['spring', '春'], ['summer', '夏'], ['autumn', '秋'], ['winter', '冬']];
 const WEATHERS = [['sunny', '晴'], ['rain', '雨'], ['snow', '雪'], ['fog', '雾']];
 function seasonOfMonth() {
@@ -10684,7 +10691,7 @@ function seasonOfMonth() {
 const seasonName = k => (SEASONS.find(s => s[0] === k) || ['', '春'])[1];
 const weatherName = k => (WEATHERS.find(w => w[0] === k) || ['', '晴'])[1];
 const FLOW_CATS = ['全部', '景点', '路线', '出行', '问答', '识别', '系统'];
-const CAT_COLOR = { 建筑: '#a95735', 市井: '#1b4a3b', 名人: '#556b5a', 食味: '#8a5a3f', 历史: '#6f5140', 观景: '#2f5a72', 综合: '#6f5140', 古镇: '#8a5a3f', 古村: '#556b5a', 古城: '#6f5140', 水乡: '#2f5a72', 古堡: '#7a5b38' };
+const CAT_COLOR = { 建筑: '#a95735', 市井: '#1b4a3b', 名人: '#556b5a', 食味: '#8a5a3f', 历史: '#6f5140', 观景: '#2f5a72', 综合: '#6f5140', 古镇: '#8a5a3f', 古村: '#556b5a', 古城: '#6f5140', 水乡: '#2f5a72', 古堡: '#7a5b38', 遗址: '#6f5140' };
 
 function save() {
   try {
@@ -10700,11 +10707,17 @@ function load() {
     S.flows = JSON.parse(localStorage.getItem(LS.flows) || '[]').slice(0, 30);
     S.favs = JSON.parse(localStorage.getItem(LS.favs) || '[]');
     S.logged = localStorage.getItem(LS.logged) === '1';
-    S.nick = localStorage.getItem(LS.nick) || '女嘉宾';
+    S.nick = localStorage.getItem(LS.nick) || '游客';
+    if (S.nick === '女嘉宾') S.nick = '游客'; /* 旧版占位昵称迁移 */
     S.photos = JSON.parse(localStorage.getItem(LS.photos) || '[]');
     S.avatar = localStorage.getItem(LS.avatar) || '';
     const st = parseInt(localStorage.getItem(LS.site) || '0', 10);
     S.site = (st >= 0 && st < SITES.length) ? st : 0;
+    /* 旧版收藏是裸 id，按当前街区迁移为「slug:id」，避免跨街区串号 */
+    if (Array.isArray(S.favs) && SITES[S.site]) {
+      const slugs = new Set(SITES.map(x => x.slug));
+      S.favs = S.favs.map(k => (typeof k === 'string' && k.indexOf(':') < 0 && !slugs.has(k) ? SITES[S.site].slug + ':' + k : k));
+    }
     S.season = localStorage.getItem(LS.season) || seasonOfMonth();
     S.weather = localStorage.getItem(LS.weather) || 'sunny';
   } catch (e) {
@@ -10715,6 +10728,7 @@ function load() {
 
 /* ---------- 出行记录（核心：过去三十条旅游出行） ---------- */
 function record(cat, title, detail, ref) {
+  if (ref && (ref.type === 'poi' || ref.type === 'route') && !ref.slug) ref = Object.assign({}, ref, { slug: site().slug });
   S.flows.unshift({ t: Date.now(), cat, title, detail: detail || '', ref: ref || null });
   if (S.flows.length > 30) S.flows.length = 30;
   save();
@@ -10785,7 +10799,9 @@ const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart
 /* ---------- 路由 ---------- */
 const NAV = [['map', '地图'], ['personal', '主页'], ['routes', '路线'], ['qa', '问答'], ['mine', '我的']];
 function go(view, id) {
-  location.hash = '#/' + view + (id ? '/' + id : '');
+  const h = '#/' + view + (id ? '/' + id : '');
+  if (location.hash === h) window.scrollTo(0, 0);
+  else location.hash = h;
 }
 function parseHash() {
   const h = (location.hash || '#/map').replace(/^#\/?/, '');
@@ -10793,13 +10809,13 @@ function parseHash() {
   S.view = parts[0] || 'map';
   if (S.view === 's') {
     const idx = SITES.findIndex(x => x.slug === parts[1]);
-    if (idx >= 0) { S.site = idx; try { save(); } catch (e) {} }
+    if (idx >= 0) { S.site = idx; try { save(); } catch (e) {} applySeason(); resetSiteFilters(); }
     S.view = 'map';
     return;
   }
   if (S.view === 'share') {
     const idx = SITES.findIndex(s => s.slug === parts[1]);
-    if (idx >= 0) S.site = idx;
+    if (idx >= 0) { S.site = idx; try { save(); } catch (e) {} applySeason(); resetSiteFilters(); }
     S.sharePoi = parts[2] || null;
     S.poiId = S.sharePoi; S.routeId = null;
     return;
@@ -10811,7 +10827,12 @@ function parseHash() {
   if (S.view === 'poi' && !poi(S.poiId)) S.view = 'map';
   if (S.view === 'route' && !route(S.routeId)) S.view = 'routes';
 }
-function onRoute() { parseHash(); render(); }
+function onRoute() {
+  const prev = S.view + '|' + S.poiId + '|' + S.routeId + '|' + S.site;
+  parseHash();
+  render();
+  if (prev !== S.view + '|' + S.poiId + '|' + S.routeId + '|' + S.site) window.scrollTo(0, 0);
+}
 
 /* ---------- 渲染 ---------- */
 // 将景点地址拆分为「省 / 市 / 区县 / 乡（片区）」，用于下拉按四级归并排序
@@ -10877,6 +10898,16 @@ function render() {
     map: vMap, map3d: vMap3D, poi: vPoi, routes: vRoutes, route: vRoute, share: vShare, personal: vPersonal,
     mine: vMine, qa: vQa, recognize: vRecognize, about: vAbout
   }[S.view] || vMap)();
+  try {
+    const st = site();
+    const curP = (S.view === 'poi' || S.view === 'share') ? poi(S.poiId) : null;
+    const curR = S.view === 'route' ? route(S.routeId) : null;
+    const pageName = curP ? curP.name + ' · ' + st.name
+      : curR ? curR.name + ' · ' + st.name
+      : { routes: '主题路线', mine: '我的出行手账', qa: '街区问答', recognize: '拍照识别', about: '关于', personal: '我的主页', share: '分享的讲解' }[S.view]
+        || st.name + ' · 街区导览';
+    document.title = '巷陌 · ' + pageName;
+  } catch (e) {}
   fitMaps();
   if (S.view === 'map' && S.mapMode === '3d') { if (initMap3D('qmap3d') === false) { S.mapMode = '2d'; render(); } } else disposeMap3D();
 }
@@ -10944,9 +10975,9 @@ function geoLocate() {
       toast('当前街区缺少坐标，请在顶部手动选择');
       return;
     }
-    S.site = best.i; save(); applySeason();
+    S.site = best.i; save(); applySeason(); resetSiteFilters();
     if (S.view !== 'map' && S.view !== 'poi') S.view = 'map';
-    parseHash(); render();
+    parseHash(); render(); window.scrollTo(0, 0);
     const km = best.km < 10 ? best.km.toFixed(1) : Math.round(best.km);
     record('出行', '定位到 ' + site().name, '约 ' + km + ' 公里', null);
     toast((best.km < 2 ? '你就在 ' + site().name + '，' : '最近的街区是 ' + site().name + '（约 ' + km + ' 公里），') + '背景与讲解已切换');
@@ -11031,7 +11062,7 @@ function vPersonal() {
     <div class="card p-head">
       <span class="p-ava">${S.avatar ? `<img alt="头像" src="${S.avatar}">` : '头'}</span>
       <div class="p-who">
-        <b>${esc(S.nick || '女嘉宾')}</b>
+        <b>${esc(S.nick || '游客')}</b>
         <small>${S.logged ? '已登录（演示）' : '本地保存 · 未登录'}</small>
         <label class="btn sm ghost" style="display:inline-flex;margin-top:6px">更换头像
           <input type="file" accept="image/*" data-act="avatarPick" hidden>
@@ -11090,7 +11121,7 @@ function vMap() {
     <div class="map-head">
       <div>
         <h1 style="margin:0">${esc(st.name)} ${approxBadge(st)}</h1>
-        <small class="map-area">${esc(st.province)} · ${esc(st.city)} · ${esc(st.area)}</small>
+        <small class="map-area">${[st.province, st.city, st.area].filter(Boolean).map(esc).join(' · ')}</small>
       </div>
       <span class="map-actions">
         <button class="btn sm ghost" data-act="shareSite">↗ 分享街区</button>
@@ -11120,25 +11151,26 @@ function vMap() {
         <input id="mapSearch" data-act="search" value="${esc(S.search)}" placeholder="搜索当前街区的讲解点，如“茶馆”“大门”" aria-label="搜索当前街区讲解点" style="flex:1;height:38px">
       </label>
       <div class="qmap"${S.mapMode === '3d' ? ' style="height:48vh;min-height:320px"' : ''}>
-        <div class="badge" style="z-index:5">${list.length === st.pois.length ? st.pois.length + ' 处讲解' : list.length + ' / ' + st.pois.length + ' 处讲解'} · ${esc(st.tag)}
+        <div class="badge" style="z-index:5"><span id="mapCountText">${list.length === st.pois.length ? st.pois.length + ' 处讲解' : list.length + ' / ' + st.pois.length + ' 处讲解'} · ${esc(st.tag)}</span>
           <button data-act="maptoggle" style="margin-left:6px;border:1px solid var(--line);background:var(--paper);border-radius:4px;padding:1px 7px;font-size:11px;cursor:pointer;color:var(--ink)">${S.mapMode === '3d' ? '切到 2D' : '切到 3D'}</button>
         </div>
         ${S.mapMode === '3d' ? '<div id="qmap3d" style="position:absolute;inset:0"></div>' : '<div class="map-zoom"><button data-act="zoomIn" aria-label="放大">＋</button><button data-act="zoomOut" aria-label="缩小">－</button><button data-act="zoomReset" aria-label="复位">⟳</button></div>' + mapSVG(st)}
       </div>
       <div class="map-legend">
-        <span><i class="lg-route"></i>主巷</span>
+        ${S.mapMode === '3d'
+          ? `<span><i class="lg-poi"></i>讲解点（点标记进入）</span><em class="lg-hint">拖动旋转 · 滚轮缩放；左上角方向钮调视角</em>`
+          : `<span><i class="lg-route"></i>主巷</span>
         <span><i class="lg-lane"></i>支巷</span>
         <span><i class="lg-building"></i>建筑</span>
         <span><i class="lg-poi"></i>讲解点</span>
-        <span><i class="lg-me"></i>你</span>
-        <em class="lg-hint">单指拖动 · 双指缩放；也可用右下角按钮</em>
+        <em class="lg-hint">单指拖动 · 双指缩放；也可用右侧按钮</em>`}
       </div>
       <div class="chips" style="margin-top:10px">${CATS.map(c => `<button class="chip ${S.cat === c ? 'on' : ''}" data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>
     </div>
 
     <div class="card">
       <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <p class="label" style="margin:0">街区讲解点 · ${list.length} 个</p>
+        <p class="label" id="poiListLabel" style="margin:0">街区讲解点 · ${list.length} 个</p>
         <span class="nav-actions">
           <button class="btn sm ghost" data-act="poiSort">${S.poiSort === 'near' ? '按距离 ✓' : '按距离排序'}</button>
           <a class="btn sm ghost" href="${amapNav(st)}" target="_blank" rel="noopener">🧭 导航到街区</a>
@@ -11149,13 +11181,13 @@ function vMap() {
         <div><b>定位没成功？</b><small>可以直接搜索城市或街区，也可以使用高德导航手动前往。</small></div>
         <button type="button" data-act="locate">重试</button>
       </div>
-      ${list.length ? list.map(p => `
+      <div id="poiListBody">${list.length ? list.map(p => `
         <div class="row">
           <span class="no" style="border-color:${p.color};color:${p.color}">${esc(p.cat)}</span>
           <div class="t"><b>${esc(p.name)}</b><small>${esc(p.hook)}</small></div>
           <span class="muted mono" title="步行约 ${walkMin(p.dist)} 分钟">${p.dist}m</span>
           <button class="btn sm" data-act="poi" data-id="${p.id}">进 ›</button>
-        </div>`).join('') : `<div class="empty">没有匹配的讲解点，换个关键词试试。</div>`}
+        </div>`).join('') : `<div class="empty">没有匹配的讲解点，换个关键词试试。</div>`}</div>
       <p class="ts-tip" style="margin:10px 0 0">距离是相对街区中心的估算，实际步行以高德导航为准。</p>
     </div>
 
@@ -11195,11 +11227,9 @@ function mapSVG(st) {
       <rect x="290" y="104" width="76" height="46" rx="5" fill="var(--q1)" opacity=".8"/>
       <rect x="30" y="188" width="70" height="38" rx="5" fill="var(--q3)" opacity=".8"/>
     </g>
-    <g>
-      <circle cx="366" cy="210" r="7" fill="#2f6fb0"/><circle cx="366" cy="210" r="14" fill="none" stroke="#2f6fb0" stroke-width="1" opacity=".35"/>
-    </g>
     ${pois.map((p, i) => {
-      const [x, y] = positions[i] || [80 + i * 40, 120];
+      /* 按讲解点自带的 px 坐标定位，筛选后不会挤到别的点上 */
+      const [x, y] = p.px || positions[i] || [80 + i * 40, 120];
       return `<g data-act="poi" data-id="${p.id}" style="cursor:pointer" role="button" aria-label="打开 ${esc(p.name)}">
         <circle cx="${x}" cy="${y}" r="9" fill="none" stroke="${p.color}" stroke-width="1" stroke-dasharray="2 3" opacity=".55"/>
         <circle cx="${x}" cy="${y}" r="4.6" fill="${p.color}" stroke="var(--qb)" stroke-width="1.8"/>
@@ -11283,7 +11313,7 @@ function initAMap3D(hostId) {
     map = new AMap.Map(host, {
       viewMode: '3D', pitch: 55, rotation: 0, zoom: 16,
       center: center, mapStyle: 'amap://styles/normal',
-      features: ['bg', 'point', 'road', 'building', 'building2']
+      features: ['bg', 'road', 'building', 'building2']
     });
   } catch (e) { return false; }
   const sat = new AMap.TileLayer.Satellite();
@@ -11338,15 +11368,19 @@ function initAMap3D(hostId) {
     (!S.search.trim() || (p.name + p.hook + p.cat).includes(S.search.trim())));
   const shown = (filtered.length ? filtered : st.pois).slice(0, 14);
   window.__m3dMarkers = {};
+  /* 简单避让：与已放标记过近的点，标签改到下方，避免相互压字 */
+  const placedPx = [];
   shown.forEach((p, i) => {
     const px = p.px || [90 + (i % 4) * 78, 60 + Math.floor(i / 4) * 55];
+    const crowded = placedPx.some(q => Math.abs(q[0] - px[0]) < 78 && Math.abs(q[1] - px[1]) < 40);
+    placedPx.push(px);
     const lng = center[0] + (px[0] - 200) / 400 * SPX;
     const lat = center[1] - (px[1] - 120) / 240 * SPY;
     let marker;
     try {
       marker = new AMap.Marker({
         position: [lng, lat], title: p.name,
-        label: { content: '<div class="amap-lbl">' + esc(p.name) + '</div>', direction: 'top' }
+        label: { content: '<div class="amap-lbl">' + esc(p.name) + '</div>', direction: crowded ? 'bottom' : 'top' }
       });
     } catch (err) { return; }
     marker.on('click', () => go('poi', p.id));
@@ -11763,7 +11797,7 @@ function vPoi() {
   const idx = st.pois.findIndex(x => x.id === p.id);
   const prev = st.pois[(idx - 1 + st.pois.length) % st.pois.length];
   const next = st.pois[(idx + 1) % st.pois.length];
-  const fav = S.favs.includes(p.id);
+  const fav = S.favs.includes(poiKey(p.id));
   const playing = S.audio.on && S.audio.poiId === p.id;
   const cur = (S.audio.poiId === p.id) ? S.audio.cur : 0;
   return `<div class="wrap">
@@ -11905,13 +11939,15 @@ function vRoute() {
     </div>
     <div class="route-progress" aria-label="路线进度"><i style="width:${pct}%"></i></div>
 
-    ${stops.map((p, i) => `
+    <div class="card route-stops">
+      ${stops.map((p, i) => `
       <div class="row ${i === current ? 'current' : ''}">
         <span class="no">${i + 1}</span>
         <div class="t"><b>${esc(p.name)}${i === current ? ' · 当前' : ''}</b><small>${esc(p.hook)}</small></div>
         <span class="muted mono">${p.dist}m</span>
         <button class="btn sm ghost" data-act="poi" data-id="${p.id}">听 ›</button>
       </div>`).join('')}
+    </div>
     <div class="grid g2" style="gap:10px;margin-top:12px">
       <button class="btn" data-act="poi" data-id="${startP.id}">从第一站开始</button>
       <button class="btn ghost" data-act="sharecard">生成出行卡</button>
@@ -11924,7 +11960,13 @@ function vRoute() {
 function vMine() {
   const covPois = new Set(S.flows.filter(f => f.ref && f.ref.type === 'poi').map(f => f.ref.id)).size;
   const today = S.flows.filter(f => new Date(f.t).toDateString() === new Date().toDateString()).length;
-  const favList = S.favs.map(id => poi(id)).filter(Boolean);
+  const mySlug = site().slug;
+  const favList = S.favs.map(k => {
+    if (typeof k !== 'string') return null;
+    const i = k.indexOf(':');
+    if (i > 0) return k.slice(0, i) === mySlug ? poi(k.slice(i + 1)) : null;
+    return poi(k);
+  }).filter(Boolean);
   const shown = S.flows.filter(f => S.flowFilter === '全部' || f.cat === S.flowFilter);
   return `<div class="wrap">
     <p class="kicker">MINE · 我的</p>
@@ -11978,7 +12020,7 @@ function flowItems(list) {
       <div class="fl-body"><div class="fl-line">${tag}<b>${esc(f.title)}</b><time class="mono">${fmtWhen(f.t)}</time></div>
       ${f.detail ? `<small>${esc(f.detail)}</small>` : ''}</div>`;
     return clickable
-      ? `<button class="flow-item" data-act="${f.ref.type === 'poi' ? 'poi' : 'route'}" data-id="${f.ref.id}">${content}<span class="fl-arrow">›</span></button>`
+      ? `<button class="flow-item" data-act="${f.ref.type === 'poi' ? 'poi' : 'route'}" data-id="${f.ref.id}" data-site="${esc(f.ref.slug || '')}">${content}<span class="fl-arrow">›</span></button>`
       : `<div class="flow-item">${content}</div>`;
   }).join('');
 }
@@ -12003,9 +12045,18 @@ function vQa() {
     <p class="lead">回答附来源词条；未命中时会明确提示暂未收录，不会编造答案。</p>
     <div class="card qa-box">
       <div class="qa-list">
-        ${S.qaMsgs.map(m => m.role === 'bot'
-          ? `<div class="qa bot"><div class="qa-avatar">巷</div><div class="qa-bubble">${esc(m.text)}${m.src ? `<button class="src" data-act="poi" data-id="${m.src}">来源 · ${esc((poi(m.src) || {}).name || '')} ›</button>` : ''}</div></div>`
-          : `<div class="qa user"><div class="qa-bubble">${esc(m.text)}</div></div>`).join('')}
+        ${S.qaMsgs.map(m => {
+          if (m.role !== 'bot') return `<div class="qa user"><div class="qa-bubble">${esc(m.text)}</div></div>`;
+          let srcBtn = '';
+          if (m.src) {
+            const sSlug = m.site || site().slug;
+            const curP = sSlug === site().slug ? poi(m.src) : null;
+            const tSite = SITES.find(x => x.slug === sSlug);
+            if (curP) srcBtn = `<button class="src" data-act="poi" data-id="${m.src}">来源 · ${esc(curP.name)} ›</button>`;
+            else if (tSite) srcBtn = `<button class="src" data-act="poi" data-id="${m.src}" data-site="${esc(sSlug)}">来源 · ${esc(tSite.name)} ›</button>`;
+          }
+          return `<div class="qa bot"><div class="qa-avatar">巷</div><div class="qa-bubble">${esc(m.text)}${srcBtn}</div></div>`;
+        }).join('')}
       </div>
       <div class="qa-input">
         <input id="qaInput" data-act="qaInput" placeholder="问点什么，例如：宽窄巷子为什么叫宽窄？">
@@ -12019,6 +12070,8 @@ function vQa() {
 /* ===== 拍照识别 ===== */
 function vRecognize() {
   const r = S.recog;
+  const rs = r && r.site ? SITES.find(s => s.slug === r.site) : null;
+  const cross = rs && r.site !== site().slug;
   return `<div class="wrap">
     <p class="kicker">LENS · 拍照识别</p>
     <h1>认一认建筑构件</h1>
@@ -12033,7 +12086,7 @@ function vRecognize() {
         <span class="rr-name">${esc(r.name)}</span>
         <span class="pill ${r.conf >= 0.85 ? 'ok' : 'mute'}">置信度 ${Math.round(r.conf * 100)}%</span>
         <p class="prose">可能是「${esc(r.name)}」。${r.conf >= 0.85 ? '可以点开对应讲解点细听。' : '把握不大，建议手动从讲解点列表选择。'}</p>
-        <button class="btn sm" data-act="poi" data-id="${r.poi}">打开讲解 ›</button>
+        <button class="btn sm" data-act="poi" data-id="${r.poi}" data-site="${r.site || ''}">${cross ? '去「' + esc(rs.name) + '」看讲解 ›' : '打开讲解 ›'}</button>
       </div>` : `<div class="empty">还没有识别结果。</div>`}
     </div>
     <div class="foot"><span>正式上线需接入真实识别接口，并在结果中展示模型版本、置信度和纠错入口</span></div>
@@ -12049,7 +12102,7 @@ function vShare() {
       <p class="kicker">SHARE · 朋友分享</p>
       <h1>这条链接找不到讲解点</h1>
       <p class="lead">可能来自另一个街区，或链接不完整。</p>
-      <div class="card"><p class="prose">去地图上手动选一条街吧，六大街区都能听。</p>
+      <div class="card"><p class="prose">去地图上手动选一条街吧，已收录的街区都能听。</p>
         <button class="btn" data-act="go" data-view="map" style="margin-top:10px">打开街区地图</button></div>
     </div>`;
   }
@@ -12135,7 +12188,7 @@ function copyFeedback() {
   const text = $('#fbText')?.value.trim() || '';
   const contact = $('#fbContact')?.value.trim() || '';
   const st = site();
-  const payload = `【巷陌反馈】\n类型：${type}\n街区：${st.name}（${st.city} · ${st.area}）\n页面：${location.href}\n问题：${text || '（未填写）'}\n联系方式：${contact || '（未填写）'}`;
+  const payload = `【巷陌反馈】\n类型：${type}\n街区：${st.name}（${[st.city, st.area].filter(Boolean).join(' · ')}）\n页面：${location.href}\n问题：${text || '（未填写）'}\n联系方式：${contact || '（未填写）'}`;
   const done = () => toast('反馈文本已复制，可粘贴到仓库 Issue 或客服渠道');
   if (navigator.clipboard?.writeText) navigator.clipboard.writeText(payload).then(done).catch(() => fallbackCopy(payload, done));
   else fallbackCopy(payload, done);
@@ -12185,7 +12238,7 @@ function shareSheet(p) {
   mask.dataset.act = 'closeShare';
   mask.innerHTML = `<div class="modal share-sheet" data-stop="1">
     <div class="helpHead"><b>把这段讲解分享出去</b><em>SHARE</em><button style="margin-left:auto" data-act="closeShare">✕</button></div>
-    <p class="muted" style="margin:6px 0 10px">朋友扫码或点链接，会直达成品里的「${esc(p.name)}」，点一下就能听。离线打开时链接是本地路径；部署到线上后即为公网链接。</p>
+    <p class="muted" style="margin:6px 0 10px">朋友扫码或点链接，会直达「${esc(p.name)}」这一段讲解，点一下就能听。离线打开时链接是本地路径；部署到线上后即为公网链接。</p>
     ${qrUrl ? `<div class="share-qr"><img alt="分享二维码" src="${qrUrl}"></div>` : ''}
     <label class="field"><span>分享链接</span><input id="shareLink" readonly value="${esc(link)}"></label>
     <div class="grid g2" style="gap:8px;margin-top:10px">
@@ -12342,9 +12395,20 @@ function ask(q) {
   q = (q || '').trim(); if (!q) return;
   S.qaMsgs.push({ role: 'user', text: q });
   const hit = qaAnswer(q);
-  S.qaMsgs.push({ role: 'bot', text: hit.a, src: hit.src });
-  record('问答', '提问：' + q.slice(0, 22), hit.src ? '命中词条' : '暂未收录', hit.src ? { type: 'poi', id: hit.src } : null);
+  S.qaMsgs.push({ role: 'bot', text: hit.a, src: hit.src, site: hit.site || null });
+  record('问答', '提问：' + q.slice(0, 22), hit.src ? '命中词条' : '暂未收录', hit.src ? { type: 'poi', id: hit.src, slug: hit.site || site().slug } : null);
   render(); setTimeout(() => { const i = $('#qaInput'); if (i) i.focus(); }, 20);
+}
+
+/* 从历史记录 / 问答 / 识别结果跨街区跳转时，先切到对应街区再打开讲解点 */
+function switchSiteBySlug(slug) {
+  if (!slug) return;
+  const cur = site().slug;
+  if (slug === cur) return;
+  const idx = SITES.findIndex(x => x.slug === slug);
+  if (idx < 0) return;
+  S.site = idx; try { save(); } catch (e) {}
+  applySeason(); resetSiteFilters();
 }
 
 /* ===== 事件委托 ===== */
@@ -12360,11 +12424,15 @@ document.addEventListener('click', e => {
     case 'map2d': S.view = 'map'; render(); break;
     case 'map3dreset': if (window.M3D) window.M3D.reset(); break;
     case 'poi': {
+      switchSiteBySlug(el.dataset.site);
       const p = poi(id);
       if (p) record('景点', '查看「' + p.name + '」', p.cat, { type: 'poi', id });
       go('poi', id); break;
     }
-    case 'route': record('路线', '查看路线：' + (route(id) || {}).name, '', { type: 'route', id }); go('route', id); break;
+    case 'route': {
+      switchSiteBySlug(el.dataset.site);
+      record('路线', '查看路线：' + (route(id) || {}).name, '', { type: 'route', id }); go('route', id); break;
+    }
     case 'routeNext': {
       const r = route(id);
       if (!r) break;
@@ -12391,7 +12459,7 @@ document.addEventListener('click', e => {
     case 'focusSearch': { const i = $('#siteSearch'); if (i) { i.focus(); i.select(); i.dispatchEvent(new Event('focus')); } break; }
     case 'catTag': S.catTag = el.dataset.c; render(); break;
     case 'pickSite': {
-      S.site = parseInt(el.dataset.i, 10) || 0; save(); applySeason();
+      S.site = parseInt(el.dataset.i, 10) || 0; save(); applySeason(); resetSiteFilters();
       record('出行', '抵达 ' + site().name, site().city + ' · ' + site().tag, null);
       go('map'); break;
     }
@@ -12402,9 +12470,10 @@ document.addEventListener('click', e => {
       } break;
     case 'fav': {
       const p = poi(id); if (!p) break;
-      const i = S.favs.indexOf(id);
+      const key = poiKey(id);
+      const i = S.favs.indexOf(key);
       if (i >= 0) { S.favs.splice(i, 1); toast('已取消收藏'); }
-      else { S.favs.push(id); toast('已收藏'); record('出行', '收藏「' + p.name + '」', p.cat, { type: 'poi', id }); }
+      else { S.favs.push(key); toast('已收藏'); record('出行', '收藏「' + p.name + '」', p.cat, { type: 'poi', id }); }
       save(); render(); break;
     }
     case 'audplay': audioPlay(id); syncAudioBtn(); const sub = $('#subtitle'); if (sub) sub.textContent = S.audio.on ? '正在播放：' + (poi(id) || {}).hook : '已暂停。'; break;
@@ -12418,7 +12487,7 @@ document.addEventListener('click', e => {
     case 'askPoi': {
       const p = poi(id); if (!p) break;
       S.qaMsgs.push({ role: 'user', text: '讲讲「' + p.name + '」' });
-      S.qaMsgs.push({ role: 'bot', text: p.why, src: p.id });
+      S.qaMsgs.push({ role: 'bot', text: p.why, src: p.id, site: site().slug });
       record('问答', '问「' + p.name + '」', '命中讲解点', { type: 'poi', id });
       go('qa'); break;
     }
@@ -12508,7 +12577,7 @@ document.addEventListener('click', e => {
     case 'splashAgain':
       try { localStorage.setItem(LS.splash, '1'); } catch (e) {}
       showSplash(true); break;
-    case 'theme': document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'night' ? 'paper' : 'night'; break;
+    case 'theme': break; /* 主题按钮已移除；样式表暂无夜间配色，保留空分支避免报错 */
   }
 });
 
@@ -12521,34 +12590,38 @@ function renderSearchList() {
   const st = site();
   const q = S.search.trim();
   const list = st.pois.filter(p => (S.cat === '全部' || p.cat === S.cat) && (!q || (p.name + p.hook + p.cat).includes(q)));
-  const card = $('#main .card:nth-of-type(2)');
-  if (!card) return;
-  const label = card.querySelector('.label');
-  if (label) label.textContent = '附近讲解点 · ' + list.length;
-  const rows = list.length ? list.map(p => `
-    <div class="row"><span class="no" style="border-color:${p.color};color:${p.color}">${esc(p.cat)}</span>
-    <div class="t"><b>${esc(p.name)}</b><small>${esc(p.hook)}</small></div>
-    <span class="muted mono">${p.dist}m</span>
-    <button class="btn sm" data-act="poi" data-id="${p.id}">进 ›</button></div>`).join('')
-    : `<div class="empty">没有匹配的讲解点，换个关键词试试。</div>`;
-  const old = card.querySelectorAll('.row,.empty');
-  old.forEach(n => n.remove());
-  card.insertAdjacentHTML('beforeend', rows);
+  const label = $('#poiListLabel');
+  if (label) label.textContent = '街区讲解点 · ' + list.length + ' 个';
+  const body = $('#poiListBody');
+  if (body) {
+    body.innerHTML = list.length ? list.map(p => `
+      <div class="row"><span class="no" style="border-color:${p.color};color:${p.color}">${esc(p.cat)}</span>
+      <div class="t"><b>${esc(p.name)}</b><small>${esc(p.hook)}</small></div>
+      <span class="muted mono" title="步行约 ${walkMin(p.dist)} 分钟">${p.dist}m</span>
+      <button class="btn sm" data-act="poi" data-id="${p.id}">进 ›</button></div>`).join('')
+      : `<div class="empty">没有匹配的讲解点，换个关键词试试。</div>`;
+  }
+  const cnt = $('#mapCountText');
+  if (cnt) cnt.textContent = (list.length === st.pois.length ? st.pois.length + ' 处讲解' : list.length + ' / ' + st.pois.length + ' 处讲解') + ' · ' + st.tag;
+  if (S.mapMode === '2d') {
+    const svg = document.querySelector('#main .qmap svg');
+    if (svg) { svg.outerHTML = mapSVG(st); applyMapZoom(); }
+  }
 }
 
 document.addEventListener('change', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   if (el.dataset.act === 'site') {
     S.site = parseInt(el.value, 10) || 0; save();
-    applySeason();
-    record('出行', '抵达 ' + site().name, site().city + ' · ' + site().area, null);
+    applySeason(); resetSiteFilters();
+    record('出行', '抵达 ' + site().name, [site().city, site().area].filter(Boolean).join(' · '), null);
     if (S.view === 'poi' || S.view === 'route') S.view = 'map';
-    parseHash(); render();
+    parseHash(); render(); window.scrollTo(0, 0);
   }
   if (el.dataset.act === 'pickimg' && el.files && el.files[0]) {
     const r = RECOG_POOL[Math.floor(Math.random() * RECOG_POOL.length)];
     S.recog = r;
-    record('识别', '拍照识别：' + r.name, '置信度 ' + Math.round(r.conf * 100) + '%', { type: 'poi', id: r.poi });
+    record('识别', '拍照识别：' + r.name, '置信度 ' + Math.round(r.conf * 100) + '%', { type: 'poi', id: r.poi, slug: r.site || site().slug });
     render(); toast('识别完成');
   }
   if (el.dataset.act === 'avatarPick') {
@@ -12793,7 +12866,11 @@ function dismissSplash() {
 /* ===== 启动 ===== */
 load();
 if (Array.isArray(window.EXTRA_SITES) && window.EXTRA_SITES.length) {
+  const normSite = n => String(n || '').replace(/[、，,·\-—（）()\s]/g, '').replace(/(遗址|景区|古镇|古城|古村)$/, '');
+  const baseKeys = new Set(SITES.map(x => (x.city || '') + '|' + normSite(x.name)));
   window.EXTRA_SITES.forEach(s => {
+    /* 与已收录街区重名的扩展项跳过（如「亳州花戏楼、曹操运兵道」与其「·」版本），避免下拉里出现两条一样的地方 */
+    if (baseKeys.has((s.city || '') + '|' + normSite(s.name))) return;
     s.no = s.no || String(SITES.length + 1).padStart(2, '0');
     if (!s.pois) s.pois = genericPois(s);
     if (!s.routes) s.routes = [{
@@ -12811,7 +12888,7 @@ if (!location.hash) location.replace('#/map');
 parseHash();
 render();
 if (!S.flows.length) {
-  record('出行', '抵达 ' + site().name, site().city + ' · ' + site().area + ' · 行程开始', null);
+  record('出行', '抵达 ' + site().name, [site().city, site().area].filter(Boolean).join(' · ') + ' · 行程开始', null);
 } else {
   updateSide();
 }
@@ -12882,10 +12959,10 @@ function initSiteSearch() {
   }
   function pick(i) {
     if (!Number.isInteger(i) || !SITES[i]) return;
-    S.site = i; save(); applySeason();
-    record('出行', '抵达 ' + site().name, site().city + ' · ' + site().area, null);
+    S.site = i; save(); applySeason(); resetSiteFilters();
+    record('出行', '抵达 ' + site().name, [site().city, site().area].filter(Boolean).join(' · '), null);
     if (S.view === 'poi' || S.view === 'route') S.view = 'map';
-    parseHash(); render();
+    parseHash(); render(); window.scrollTo(0, 0);
     box.hidden = true; inp.value = ''; inp.blur();
     inp.setAttribute('aria-expanded', 'false');
     toast('已切换到 ' + site().name);

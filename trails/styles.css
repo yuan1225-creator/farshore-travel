@@ -758,3 +758,58 @@ body[data-weather="fog"]::before{filter:brightness(1.03) contrast(.97) saturate(
 /* 顶栏导航/工具文字加深，雾白底上更清晰 */
 .top .nav button,.top .helpBtn,.top .tool,.top .seal{color:#24352c !important;font-weight:600;text-shadow:0 1px 0 rgba(255,255,255,.75) !important}
 .top .nav button.on{color:#a95735 !important}
+
+/* ===== 修复层 mist2：透底 / 对比度 / 地图工具位置 ===== */
+/* 1. hidden 属性不被 display 规则覆盖（「定位没成功？」提示默认隐藏） */
+.loc-notice[hidden]{display:none !important}
+
+/* 2. 页脚说明、幽灵按钮、我的页统计卡：压在照片上的地方统一雾白玻璃底 */
+.foot{background:rgba(236,233,224,.88) !important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.7) !important;border-radius:12px !important;padding:10px 14px !important;
+  color:#24352c !important;box-shadow:0 12px 30px -24px rgba(20,30,25,.55) !important;margin-top:14px}
+.foot *{color:#24352c !important;text-shadow:none !important;opacity:1 !important}
+.foot button,.foot a{color:#8c4a2b !important;font-weight:700 !important;text-shadow:none !important}
+.btn.ghost{background:rgba(236,233,224,.88) !important;border:1px solid rgba(120,110,92,.32) !important;
+  color:#24352c !important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);text-shadow:none !important}
+.btn.ghost:hover{background:rgba(246,243,234,.98) !important}
+.card .btn.ghost{background:rgba(243,239,229,.9) !important}
+.stat4 .k{background:rgba(236,233,224,.88) !important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.7) !important;border-radius:14px !important;color:#24352c !important;
+  box-shadow:0 10px 26px -20px rgba(20,30,25,.5) !important}
+.stat4 .k b{color:#24352c !important;text-shadow:none !important}
+.stat4 .k span{color:#4d5a52 !important;text-shadow:none !important}
+
+/* 3. 路线详情：概览 / 当前站 / 站点列表实底，不再透出照片 */
+.route-summary div{background:rgba(250,248,242,.94) !important}
+.route-next{background:rgba(236,233,224,.92) !important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.7) !important;border-left:3px solid var(--brick) !important;border-radius:10px !important;
+  padding:12px 14px !important;color:#24352c !important;box-shadow:0 12px 30px -24px rgba(20,30,25,.55) !important}
+.route-next *{color:#24352c !important;text-shadow:none !important}
+.route-next small{color:#4d5a52 !important}
+.route-stops{margin-top:10px}
+.route-stops .row.current{background:rgba(169,87,53,.10);border-radius:8px}
+.route-progress{background:rgba(236,233,224,.75) !important;border:1px solid rgba(255,255,255,.6)}
+
+/* 4. 面包屑、地名小字压照片时也看得清 */
+.crumb{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;
+  background:rgba(236,233,224,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid rgba(255,255,255,.65);font-size:12px}
+.crumb,.crumb *{color:#24352c !important;text-shadow:none !important}
+.map-area{color:#fff8ee !important;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 10px rgba(0,0,0,.55) !important}
+
+/* 5. 页头大字去掉重影（原来 0 2px 0 的实色偏移） */
+.wrap > .kicker + h1,
+.wrap > .kicker + .map-head h1{text-shadow:0 2px 10px rgba(0,0,0,.62),0 0 26px rgba(255,255,255,.4) !important}
+
+/* 6. 3D 地图方向按钮挪到左上，避开左下角高德 Logo */
+.m3d-pad{top:46px !important;bottom:auto !important;left:10px !important}
+
+/* 7. 问答页：用户气泡深墨底上的白字（否则被 .card * 的深墨字盖住） */
+.qa.user .qa-bubble,.qa.user .qa-bubble *{color:#f6f1e6 !important;text-shadow:none !important}
+.qa .src{color:#8c4a2b !important;font-weight:700;text-decoration:underline;text-underline-offset:2px}
+
+/* 8. 顶部导航 / 底部 tab 激活态保留砖红色（此前被 .top * / .tabbar * 的深墨字 !important 盖掉） */
+.top .nav button{color:#24352c !important}
+.top .nav button.on,.top .nav button.on *{color:#a95735 !important}
+.tabbar .tab,.tabbar .tab *{color:#5f6b63 !important}
+.tabbar .tab.on,.tabbar .tab.on *{color:#a95735 !important}
