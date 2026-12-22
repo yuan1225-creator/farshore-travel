@@ -11399,7 +11399,7 @@ function initAMap3D(hostId) {
       });
       items.sort((a, b) => (a.ay - b.ay) || (a.ax - b.ax));
       const placed = [];
-      const hit = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 4 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 4;
+      const hit = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1;
       const area = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
       items.forEach(it => {
         const topR = { x: it.ax - it.w / 2, y: it.ay - 69, w: it.w, h: it.h };
@@ -11413,8 +11413,21 @@ function initAMap3D(hostId) {
             if (bA < tA) { dir = 'bottom'; rect = botR; }
           }
         }
+        /* 仍有轻微压边时，水平轻推一点让边框分开 */
+        let shift = 0;
+        if (placed.some(q => hit(rect, q))) {
+          for (const dx of [6, -6, 12, -12, 18, -18]) {
+            const r2 = { x: rect.x + dx, y: rect.y, w: rect.w, h: rect.h };
+            if (!placed.some(q => hit(r2, q))) { shift = dx; rect = r2; break; }
+          }
+        }
         placed.push(rect);
-        try { it.m.setLabel({ content: '<div class="amap-lbl">' + esc(it.p.name) + '</div>', direction: dir }); } catch (e) {}
+        try {
+          it.m.setLabel({
+            content: '<div class="amap-lbl"' + (shift ? ' style="position:relative;left:' + shift + 'px"' : '') + '>' + esc(it.p.name) + '</div>',
+            direction: dir
+          });
+        } catch (e) {}
       });
     } catch (e) {}
   }
